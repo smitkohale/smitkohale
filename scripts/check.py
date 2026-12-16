@@ -25,7 +25,7 @@ EXPECTED = {
 def check_page(name: str, theme: str, switch: str, counter: bool) -> list[str]:
     path = ROOT / name
     if not path.exists():
-        return ["README.md is missing"] if name == "README.md" else []
+        return [f"{name} is missing: run python scripts/build.py"]
     text = path.read_text(encoding="utf-8")
     problems = []
     for ref in re.findall(r'(?:src|srcset)="(assets/[^"]+)"', text):

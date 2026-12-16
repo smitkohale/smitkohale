@@ -5,7 +5,7 @@
     python scripts/build.py --only card      # just the files whose name contains "card"
 
 Art goes to assets/art/<theme>/. Each theme with artwork also gets its page, written from the
-template scripts/readme.md: README.md (Halloween, the profile itself) and aero.md (Frutiger Aero).
+template scripts/page-template.md: README.md (Halloween, the profile itself) and aero.md (Frutiger Aero).
 Grace's button on each page leads to the other one. Check the result with scripts/check.py.
 
 Needs Python 3.10+ and fontTools (pip install fonttools).
@@ -95,7 +95,7 @@ def artwork(name: str) -> dict:
 
 def write_page(name: str) -> Path:
     page = PAGES[name]
-    text = Template((HERE / "readme.md").read_text(encoding="utf-8")).substitute(
+    text = Template((HERE / "page-template.md").read_text(encoding="utf-8")).substitute(
         art=f"assets/art/{name}", switch=page["switch"], counter=COUNTER if page["counter"] else "",
         hero_alt=page["hero_alt"], button_alt=page["button_alt"], footer_alt=page["footer_alt"])
     out = ROOT / page["file"]
