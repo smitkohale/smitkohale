@@ -80,6 +80,7 @@ class Doc:
         self.rng = random.Random(seed)
         self._n = 0
         self._seen: set[str] = set()
+        self._shared: dict[str, str] = {}
 
     def uid(self, base: str) -> str:
         self._n += 1
@@ -103,6 +104,14 @@ class Doc:
             self._seen.add(key)
             self.style(css)
         return self
+
+    def shared(self, key: str, build) -> str:
+        """Defines something once per file (a filter, a reusable shape) and returns its id.
+        `build(id)` returns the markup to put in <defs>."""
+        if key not in self._shared:
+            self._shared[key] = gid = self.uid(key)
+            self.define(build(gid))
+        return self._shared[key]
 
     def linear(self, stops, x1=0, y1=0, x2=0, y2=1, units: str | None = None, base: str = "lg") -> str:
         """Adds a linear gradient; stops are (offset, colour[, opacity]). Returns url(#id)."""

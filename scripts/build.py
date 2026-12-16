@@ -1,7 +1,12 @@
-"""Draws the profile artwork into assets/art/.
+"""Draws the profile artwork and writes the profile pages.
 
-    python scripts/build.py                  # every file, Halloween theme
+    python scripts/build.py                  # every theme, every file, every page
+    python scripts/build.py --theme aero     # one theme
     python scripts/build.py --only card      # just the files whose name contains "card"
+
+Art goes to assets/art/<theme>/. Each theme with artwork also gets its page, written from the
+template scripts/readme.md: README.md (Halloween, the profile itself) and aero.md (Frutiger Aero).
+Grace's button on each page leads to the other one. Check the result with scripts/check.py.
 
 Needs Python 3.10+ and fontTools (pip install fonttools).
 """
@@ -11,56 +16,117 @@ import argparse
 import sys
 import time
 from pathlib import Path
+from string import Template
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
+from types import SimpleNamespace  # noqa: E402
+
+from art import aero_scenes  # noqa: E402
 from art.button import theme_button  # noqa: E402
 from art.hero import hero  # noqa: E402
 from art.panels import contact_chip, footer, heading, project_card, toolkit, wide_card  # noqa: E402
 from art.theme import THEMES  # noqa: E402
 from content import ALSO_BUILT, CHIPS, HEADINGS, PROJECTS, TOOLKIT  # noqa: E402
 
+PROFILE = "https://github.com/smitkohale"
+COUNTER = ('<p align="center">\n'
+           '  <img src="https://komarev.com/ghpvc/?username=smitkohale&label=profile%20visits'
+           '&color=ff7a1a&style=flat-square" alt="Profile visits">\n'
+           '</p>\n')
+HERO_ALT = ("Smit Kohale: Data Analyst, Data Engineer, Applied ML. "
+            "I turn messy, real-world data into systems that catch what people miss.")
 
-def artwork(T: dict) -> dict:
-    """File name -> function that draws it."""
+# One page per theme. Only the profile page carries the visit counter, so views of the
+# Aero page don't inflate it.
+PAGES = {
+    "halloween": {
+        "file": "README.md",
+        "switch": "https://github.com/smitkohale/smitkohale/blob/main/aero.md",
+        "counter": True,
+        "hero_alt": HERO_ALT,
+        "button_alt": "Grace, a small robot in a witch hat, waving next to a speech bubble: "
+                      "click me to change the theme",
+        "footer_alt": "Thanks for stopping by! A row of glowing jack-o'-lanterns on a hill under the stars.",
+    },
+    "aero": {
+        "file": "aero.md",
+        "switch": PROFILE,
+        "counter": False,
+        "hero_alt": HERO_ALT,
+        "button_alt": "Grace, a small robot, waving next to a glossy blue button: click me to change the theme",
+        "footer_alt": "Thanks for stopping by! Bubbles and fish in a sunlit lagoon.",
+    },
+}
+
+
+# Each theme draws the same set of files with the same functions, from its own module.
+DRAWERS = {
+    "halloween": SimpleNamespace(hero=hero, theme_button=theme_button, toolkit=toolkit, footer=footer, wide_card=wide_card,
+                                 project_card=project_card, heading=heading, contact_chip=contact_chip),
+    "aero": aero_scenes,
+}
+
+
+def artwork(name: str) -> dict:
+    """File name -> function that draws it, for one theme (empty while a theme has no artwork)."""
+    m = DRAWERS.get(name)
+    if m is None:
+        return {}
+    T = THEMES[name]
     files = {
-        "hero.svg": lambda: hero(T),
-        "theme-button.svg": lambda: theme_button(T),
-        "toolkit.svg": lambda: toolkit(T, TOOLKIT),
-        "footer.svg": lambda: footer(T),
-        f"card-{ALSO_BUILT['slug']}.svg": lambda: wide_card(T, ALSO_BUILT),
+        "hero.svg": lambda: m.hero(T),
+        "theme-button.svg": lambda: m.theme_button(T),
+        "toolkit.svg": lambda: m.toolkit(T, TOOLKIT),
+        "footer.svg": lambda: m.footer(T),
+        f"card-{ALSO_BUILT['slug']}.svg": lambda: m.wide_card(T, ALSO_BUILT),
     }
     for p in PROJECTS:
-        files[f"card-{p['slug']}.svg"] = lambda p=p: project_card(T, p)
+        files[f"card-{p['slug']}.svg"] = lambda p=p: m.project_card(T, p)
     for key, (title, motif) in HEADINGS.items():
         for mode in ("dark", "light"):
-            files[f"h-{key}-{mode}.svg"] = lambda title=title, motif=motif, mode=mode: heading(T, title, mode, motif)
+            files[f"h-{key}-{mode}.svg"] = lambda title=title, motif=motif, mode=mode: m.heading(T, title, mode, motif)
     for key, (label, icon_name) in CHIPS.items():
-        files[f"chip-{key}.svg"] = lambda label=label, icon_name=icon_name: contact_chip(T, label, icon_name)
+        files[f"chip-{key}.svg"] = lambda label=label, icon_name=icon_name: m.contact_chip(T, label, icon_name)
     return files
+
+
+def write_page(name: str) -> Path:
+    page = PAGES[name]
+    text = Template((HERE / "readme.md").read_text(encoding="utf-8")).substitute(
+        art=f"assets/art/{name}", switch=page["switch"], counter=COUNTER if page["counter"] else "",
+        hero_alt=page["hero_alt"], button_alt=page["button_alt"], footer_alt=page["footer_alt"])
+    out = ROOT / page["file"]
+    out.write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
+    return out
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--theme", default="halloween", choices=sorted(THEMES))
-    parser.add_argument("--only", help="only build files whose name contains this")
+    parser.add_argument("--theme", choices=sorted(THEMES), help="build one theme (default: all of them)")
+    parser.add_argument("--only", help="only draw files whose name contains this")
     args = parser.parse_args()
 
-    out = ROOT / "assets" / "art"
-    out.mkdir(parents=True, exist_ok=True)
     total = 0
-    for name, draw in artwork(THEMES[args.theme]).items():
-        if args.only and args.only not in name:
+    for name in [args.theme] if args.theme else sorted(THEMES):
+        files = artwork(name)
+        if not files:
             continue
-        start = time.time()
-        svg = draw()
-        (out / name).write_text(svg, encoding="utf-8", newline="\n")
-        size = len(svg.encode())
-        total += size
-        print(f"{name:34s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
-    print(f"{'total':34s} {total / 1024:7.1f} KB")
+        out = ROOT / "assets" / "art" / name
+        out.mkdir(parents=True, exist_ok=True)
+        for fname, draw in files.items():
+            if args.only and args.only not in fname:
+                continue
+            start = time.time()
+            svg = draw()
+            (out / fname).write_text(svg, encoding="utf-8", newline="\n")
+            size = len(svg.encode())
+            total += size
+            print(f"{name + '/' + fname:44s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
+        print(f"{'page':44s} {write_page(name).name}")
+    print(f"{'total':44s} {total / 1024:7.1f} KB")
 
 
 if __name__ == "__main__":

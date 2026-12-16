@@ -48,4 +48,56 @@ HALLOWEEN = {
     "on_dark": {"accent": "#ffa347", "accent2": "#b08ae8", "line": "#4a3560", "ink": "#f7ecdc"},
 }
 
-THEMES = {"halloween": HALLOWEEN}
+
+AERO = {
+    "name": "aero",
+    "label": "Frutiger Aero",
+    # daytime sky, from the top of the banner down to the bright horizon haze
+    "sky0": "#0a6fe0",
+    "sky1": "#2a95f5",
+    "sky2": "#62c0ff",
+    "sky3": "#a9e2ff",
+    "haze": "#e6f8ff",
+    # sun and clouds
+    "sun": "#ffffff",
+    "sun_glow": "#fff4c2",
+    "sun_warm": "#ffd76a",
+    "cloud_shade": "#d6eaf8",
+    "cloud_deep": "#b4d3ec",
+    # glossy hills, far to near: (crest highlight, base)
+    "hills": [("#c4f08e", "#58b83c"), ("#9fe35e", "#2f9d2c"), ("#86d84c", "#1d8424")],
+    # water, from the bright surface down to the deep
+    "water_hi": "#bff0ff",
+    "water1": "#2fb4ea",
+    "water0": "#0a7cc6",
+    "deep": "#063f7a",
+    "bubble": "#6fd2ff",
+    # pale card behind the glass panels
+    "card_top": "#f4fbff",
+    "card_bottom": "#cbe9ff",
+    "card_line": "#9fd2f2",
+    "shadow": "#0b3d6e",
+    # Aqua gel button: deep blue under the gloss, bright cyan glow at the bottom
+    "gel_top": "#0f63cc",
+    "gel_bottom": "#64d2ff",
+    # text on glass
+    "ink": "#0c2d57",
+    "ink_soft": "#1d4a80",
+    "muted": "#4a6f9a",
+    "faint": "#8aa9c9",
+    # colour coding (tags, orbs, toolkit groups, status)
+    "blue": "#1f7fe0",
+    "aqua": "#0aa6d6",
+    "green": "#38ad34",
+    "lime": "#7cc71f",
+    "orange": "#f7931e",
+    "violet": "#7a68f0",
+    "pink": "#ff6fa8",
+    # tropical fish: (body, fins, stripe)
+    "fish": [("#ff9b2f", "#ff6a1f", "#ffffff"), ("#3ec5ff", "#ffd84a", "#ffffff")],
+    # light-mode versions of the few things drawn straight on the page
+    "on_light": {"accent": "#0b63c4", "accent2": "#1a9e3a", "line": "#a9d8f5", "ink": "#0c2d57"},
+    "on_dark": {"accent": "#6cc8ff", "accent2": "#8fe35a", "line": "#1f4f7a", "ink": "#e8f6ff"},
+}
+
+THEMES = {"halloween": HALLOWEEN, "aero": AERO}
