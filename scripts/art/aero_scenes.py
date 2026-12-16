@@ -6,6 +6,7 @@ from __future__ import annotations
 from . import aero_kit as k
 from . import motifs as m
 from .button import BUTTON_CSS
+from .fit import fit, fit_lines
 from .grace import grace
 from .icons import icon
 from .svg import Doc, f, mix
@@ -177,12 +178,17 @@ def _title_end(p: dict, x: float) -> float:
     return x + max(face.width(p["title"], 33), face.width(p["kicker"], 13, 0.16)) + 22
 
 
+def _status_w(text: str) -> float:
+    size = 12.5
+    return sans(600).width(text, size, 0.12) - size * 0.12 + 42
+
+
 def _status(d: Doc, T: dict, x_right: float, y: float, text: str, live: bool) -> tuple[str, tuple]:
     """A small gel pill with a blinking light: green when live, orange otherwise. Returns (markup, box)."""
     d.once("dot", "@keyframes dot{0%,100%{opacity:1}50%{opacity:.3}}.dot{animation:dot 1.8s ease-in-out infinite}")
     face = sans(600)
     size, h = 12.5, 26
-    w = face.width(text, size, 0.12) - size * 0.12 + 42
+    w = _status_w(text)
     x = x_right - w
     tint = T["green"] if live else T["orange"]
     base = y + h / 2 + face.cap * size / face.upm / 2
@@ -191,6 +197,21 @@ def _status(d: Doc, T: dict, x_right: float, y: float, text: str, live: bool) ->
               + face.text(d, text, x + 27, base + 1, size, mix(tint, "#001226", 0.6), tracking=0.12, attrs='opacity=".5"')
               + face.text(d, text, x + 27, base, size, "#ffffff", tracking=0.12))
     return markup, (x - 8, y - 6, x_right + 8, y + h + 6)
+
+
+def _tags_w(tags) -> float:
+    """Width of a row of tag capsules set 8 apart."""
+    return sum(k.capsule_width(t, 14) for t in tags) + 8 * max(0, len(tags) - 1)
+
+
+def _check_text(p: dict, title_x: float, title_end: float, max_lines: int, text_room: float) -> None:
+    """Stops the build when the title, tagline or tags of card `p` won't fit (see fit.py)."""
+    face, body, card = sans(600), sans(500), p["title"]
+    fit(card, "the title", max(face.width(p["title"], 33), face.width(p["kicker"], 13, 0.16)), title_end - title_x)
+    fit_lines(card, p["tagline"], max_lines)
+    for line in p["tagline"]:
+        fit(card, "a tagline line", body.width(line, 19), text_room)
+    fit(card, "the row of tags", _tags_w(p["tags"]), text_room)
 
 
 def _tags(d: Doc, T: dict, tags, x: float, y: float) -> str:
@@ -210,9 +231,8 @@ def project_card(T: dict, p: dict) -> str:
     face, body = sans(600), sans(500)
     col_w = (CARD_W - 68) / max(1, len(p.get("stats", [])))
     for num, label in p.get("stats", []):
-        widest = max(face.width(num, 34), face.width(label, 14.5, 0.02))
-        if widest > col_w - 10:
-            raise ValueError(f'{p["title"]}: stat "{num} / {label}" is {widest:.0f} wide, the column is {col_w - 10:.0f}')
+        fit(p["title"], f'the stat "{num} / {label}"', max(face.width(num, 34), face.width(label, 14.5, 0.02)), col_w - 10)
+    _check_text(p, 116, CARD_W - 24 - (_status_w(p["status"][0]) + 14 if p.get("status") else 0), 2, CARD_W - 68)
     status, box = _status(d, T, CARD_W - 24, 22, *p["status"]) if p.get("status") else ("", (CARD_W, 0, CARD_W, 0))
     start, end = _card(d, T, CARD_W, CARD_H, 112, avoid=[box], clear_x=_title_end(p, 116))
     stat_fill = face.text_gradient(d, STAT_FILL)
@@ -237,6 +257,12 @@ WIDE_W, WIDE_H = 1220, 236
 def wide_card(T: dict, p: dict) -> str:
     d = Doc(WIDE_W, WIDE_H, f'{p["title"]}: {p["kicker"].title()}', " ".join(p["tagline"]), seed=99)
     face, body = sans(600), sans(500)
+    stats = p.get("stats", [])
+    _check_text(p, 114, WIDE_W - 26 - (_status_w(p["status"][0]) + 14 if p.get("status") else 8), 2,
+                (760 - 24 if stats else WIDE_W - 34) - 34)
+    for i, (num, label) in enumerate(stats):
+        fit(p["title"], f'the stat "{num} / {label}"', max(face.width(num, 38), face.width(label, 14.5, 0.02)),
+            min(140, WIDE_W - 24 - (760 + i * 150)))
     status, box = _status(d, T, WIDE_W - 26, 20, *p["status"]) if p.get("status") else ("", (WIDE_W, 0, WIDE_W, 0))
     start, end = _card(d, T, WIDE_W, WIDE_H, 98, avoid=[box], clear_x=_title_end(p, 114))
     stat_fill = face.text_gradient(d, STAT_FILL)

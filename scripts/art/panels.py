@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from . import motifs as m
+from .fit import fit, fit_lines
 from .icons import icon
 from .svg import Doc, f
 from .typeset import display, sans
@@ -26,10 +27,19 @@ def _panel(d: Doc, T: dict, w: float, h: float, rx: float = 24, glow_at=(0.12, 0
     return start, end
 
 
+def _chip_w(text: str, size: float = 15) -> float:
+    return sans(600).width(text, size) + 26
+
+
+def _tags_w(tags, size: float = 14) -> float:
+    """Width of a row of tag chips set 8 apart."""
+    return sum(_chip_w(t, size) for t in tags) + 8 * max(0, len(tags) - 1)
+
+
 def _chip(d: Doc, T: dict, x: float, y: float, text: str, size: float = 15, accent: str | None = None,
           h: float = 30) -> tuple[str, float]:
     face = sans(600)
-    w = face.width(text, size) + 26
+    w = _chip_w(text, size)
     a = accent or T["pumpkin_light"]
     markup = (f'<rect x="{f(x)}" y="{f(y)}" width="{f(w)}" height="{f(h)}" rx="{f(h / 2)}" fill="{a}" fill-opacity=".1" '
               f'stroke="{a}" stroke-opacity=".45"/>'
@@ -44,11 +54,15 @@ def _badge(d: Doc, T: dict, x: float, y: float, size: float, name: str) -> str:
             + icon(d, name, T["candle"], x + size * 0.14, y + size * 0.14, size * 0.72))
 
 
+def _status_w(text: str) -> float:
+    return sans(600).width(text, 13, 0.12) + 40
+
+
 def _status(d: Doc, T: dict, x_right: float, y: float, text: str, live: bool) -> str:
     d.once("dot", "@keyframes dot{0%,100%{opacity:1}50%{opacity:.25}}.dot{animation:dot 1.8s ease-in-out infinite}")
     face = sans(600)
     size = 13
-    w = face.width(text, size, 0.12) + 40
+    w = _status_w(text)
     col = "#8be3a1" if live else T["gold"]
     x = x_right - w
     return (f'<rect x="{f(x)}" y="{f(y)}" width="{f(w)}" height="28" rx="14" fill="{col}" fill-opacity=".12" '
@@ -91,6 +105,13 @@ def project_card(T: dict, p: dict) -> str:
     gold = fr.text_gradient(d, [(0, "#ffe2b0"), (1, T["pumpkin_light"])])
     head_w = max(fr.width(p["title"], 37), sb.width(p["kicker"], 13.5, 0.16))
     quiet = [(104, 30, 114 + head_w + 16, 106)]
+    card = p["title"]
+    fit(card, "the title", head_w, CARD_W - 28 - 114)
+    fit_lines(card, p["tagline"], 3 if p.get("stats") else 5)
+    for line in p["tagline"]:
+        fit(card, "a tagline line", sm.width(line, 19.5), CARD_W - 64)
+    tags_end = CARD_W - 28 - (_status_w(p["status"][0]) + 12 if p.get("status") else 0)
+    fit(card, "the row of tags", _tags_w(p["tags"]), tags_end - 32)
     parts = [start, m.stars(d, (300, 0, CARD_W, 140), 10, avoid=quiet), _deco(d, T, p.get("deco", ""), CARD_W, CARD_H),
              _badge(d, T, 30, 30, 66, p["icon"]),
              fr.text(d, p["title"], 114, 70, 37, T["ink"]),
@@ -101,9 +122,7 @@ def project_card(T: dict, p: dict) -> str:
         col_w = (CARD_W - 64) / len(p["stats"])
         for i, (num, label) in enumerate(p["stats"]):
             x = 32 + i * col_w
-            widest = max(fr.width(num, 34), sb.width(label, 14.5, 0.02))
-            if widest > col_w - 10:
-                raise ValueError(f'{p["title"]}: stat "{num} / {label}" is {widest:.0f} wide, the column is {col_w - 10:.0f}')
+            fit(card, f'the stat "{num} / {label}"', max(fr.width(num, 34), sb.width(label, 14.5, 0.02)), col_w - 10)
             parts.append(fr.text(d, num, x, 244, 34, gold))
             parts.append(sb.text(d, label, x + 1, 268, 14.5, T["muted"], tracking=0.02))
     x = 32
@@ -127,6 +146,17 @@ def wide_card(T: dict, p: dict) -> str:
     fr, sb, sm = display(), sans(600), sans(500)
     gold = fr.text_gradient(d, [(0, "#ffe2b0"), (1, T["pumpkin_light"])])
     quiet = [(700, 80, 720 + 160 * len(p.get("stats", [])) + 10, 162)]
+    card, stats = p["title"], p.get("stats", [])
+    text_end = 720 - 24 if stats else WIDE_W - 30
+    fit(card, "the title", max(fr.width(p["title"], 37), sb.width(p["kicker"], 13.5, 0.16)), text_end - 116)
+    fit_lines(card, p["tagline"], 2)
+    for line in p["tagline"]:
+        fit(card, "a tagline line", sm.width(line, 19.5), text_end - 34)
+    for i, (num, label) in enumerate(stats):
+        fit(card, f'the stat "{num} / {label}"', max(fr.width(num, 40), sb.width(label, 14.5)),
+            min(150, WIDE_W - 30 - (720 + i * 160)))
+    tags_end = WIDE_W - 30 - (_status_w(p["status"][0]) + 12 if p.get("status") else 0)
+    fit(card, "the row of tags", _tags_w(p["tags"]), tags_end - 34)
     parts = [start, m.stars(d, (600, 0, WIDE_W, 100), 10, avoid=quiet), _deco(d, T, p.get("deco", ""), WIDE_W, WIDE_H),
              _badge(d, T, 32, 32, 66, p["icon"]),
              fr.text(d, p["title"], 116, 72, 37, T["ink"]),

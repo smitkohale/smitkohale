@@ -4,19 +4,21 @@
     python scripts/build.py --theme aero     # one theme
     python scripts/build.py --only card      # just the files whose name contains "card"
 
-Art goes to assets/art/<theme>/. Each theme with artwork also gets its page, written from the
+Art goes to assets/art/<theme>/, which holds only drawn art: a build without --only deletes the
+files there that it no longer draws. Each theme with artwork also gets its page, written from the
 template scripts/page-template.md: README.md (Halloween, the profile itself) and aero.md (Frutiger Aero).
-Grace's button on each page leads to the other one. Check the result with scripts/check.py.
+Grace's button on each page leads to the other one. Check the result with scripts/check.py, and test
+the build itself with scripts/test_build.py.
 
 Needs Python 3.10+ and fontTools (pip install fonttools).
 """
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
-from string import Template
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -93,11 +95,29 @@ def artwork(name: str) -> dict:
     return files
 
 
+PLACEHOLDER = re.compile(r"\$\{(\w+)\}")
+
+
+def render_page(template: str, values: dict) -> str:
+    """Fills the template's ${name} placeholders. Any other "$" stays as written, so the
+    template can say "$5" without escaping it."""
+    def fill(m: re.Match) -> str:
+        if m.group(1) not in values:
+            raise ValueError(f"scripts/page-template.md: nothing to put in ${{{m.group(1)}}}")
+        return values[m.group(1)]
+    return PLACEHOLDER.sub(fill, template)
+
+
+def stale(folder: Path, keep) -> list[Path]:
+    """Art in `folder` that the build no longer draws (say, the card of a project removed from content.py)."""
+    return sorted(p for p in folder.glob("*.svg") if p.name not in keep)
+
+
 def write_page(name: str) -> Path:
     page = PAGES[name]
-    text = Template((HERE / "page-template.md").read_text(encoding="utf-8")).substitute(
-        art=f"assets/art/{name}", switch=page["switch"], counter=COUNTER if page["counter"] else "",
-        hero_alt=page["hero_alt"], button_alt=page["button_alt"], footer_alt=page["footer_alt"])
+    text = render_page((HERE / "page-template.md").read_text(encoding="utf-8"), {
+        "art": f"assets/art/{name}", "switch": page["switch"], "counter": COUNTER if page["counter"] else "",
+        "hero_alt": page["hero_alt"], "button_alt": page["button_alt"], "footer_alt": page["footer_alt"]})
     out = ROOT / page["file"]
     out.write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
     return out
@@ -125,6 +145,10 @@ def main() -> None:
             size = len(svg.encode())
             total += size
             print(f"{name + '/' + fname:44s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
+        if not args.only:
+            for old in stale(out, files):
+                old.unlink()
+                print(f"{name + '/' + old.name:44s} removed: no longer drawn")
         print(f"{'page':44s} {write_page(name).name}")
     print(f"{'total':44s} {total / 1024:7.1f} KB")
 

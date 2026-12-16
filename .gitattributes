@@ -1,0 +1,4 @@
+# Keep LF line endings in every checkout. scripts/build.py writes LF, so on Windows (core.autocrlf=true)
+# a fresh checkout followed by a rebuild used to show every art file as changed.
+* text=auto eol=lf
+*.ttf binary
