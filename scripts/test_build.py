@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+import random
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -12,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import build  # noqa: E402
+from art.svg import Doc  # noqa: E402
 from content import ALSO_BUILT, PROJECTS  # noqa: E402
 
 failures: list[str] = []
@@ -76,9 +79,47 @@ def test_build_finds_art_it_no_longer_draws() -> None:
         check("stale art: only undrawn .svg files are listed", build.stale(folder, {"hero.svg"}) == [folder / "card-old.svg"])
 
 
+# ----- the paper-cut kit -------------------------------------------------------------------
+
+
+def test_cut_edge_is_rough_but_repeatable() -> None:
+    from art import paper
+    line = [(0.0, 50.0), (200.0, 50.0)]
+    a = paper.cut_edge(line, random.Random(4), step=10, jitter=1.2)
+    b = paper.cut_edge(line, random.Random(4), step=10, jitter=1.2)
+    off = [abs(y - 50) for _, y in a]
+    check("cut edge: the same seed gives the same edge", a == b)
+    check("cut edge: adds points along the way", len(a) > len(line))
+    check("cut edge: keeps both ends", a[0] == line[0] and a[-1] == line[-1])
+    check("cut edge: stays within the jitter", max(off) <= 1.2 * 1.5)
+    check("cut edge: is not a straight line", max(off) > 0)
+
+
+def test_paper_shadow_is_defined_once() -> None:
+    from art import paper
+    d = Doc(10, 10, "t")
+    first, second = paper.shadow(d, 1), paper.shadow(d, 1)
+    check("paper shadow: one id for the same depth", first == second)
+    check("paper shadow: one filter in the file", sum(x.count("<filter") for x in d.defs) == 1)
+
+
+def test_star_has_ten_corners() -> None:
+    from art import paper
+    d = paper.star_d(50, 50, 20)
+    check("star: ten corners", d.startswith("M") and d.endswith("Z") and d.count("L") + 1 == 10)
+
+
+def test_snow_rests_across_the_scene() -> None:
+    from art import paper
+    d = Doc(400, 200, "t")
+    ys = [float(v) for v in re.findall(r'cy="([\d.]+)"', paper.snowfall(d, (0, 0, 400, 200), 12, "#fff"))]
+    check("snow: one resting place per flake", len(ys) == 12)
+    check("snow: flakes rest inside the scene", all(0 <= y <= 200 for y in ys))
+    check("snow: flakes are spread out, not on one line", len({round(y) for y in ys}) > 6)
+
+
 if __name__ == "__main__":
-    for test in (test_cards_refuse_text_that_does_not_fit, test_template_keeps_a_literal_dollar_sign,
-                 test_build_finds_art_it_no_longer_draws):
+    for test in [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]:
         try:
             test()
         except Exception as e:  # a test that cannot run is a failure too

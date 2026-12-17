@@ -100,4 +100,49 @@ AERO = {
     "on_dark": {"accent": "#6cc8ff", "accent2": "#8fe35a", "line": "#1f4f7a", "ink": "#e8f6ff"},
 }
 
+CHRISTMAS = {
+    "name": "christmas",
+    "label": "Christmas",
+    # night sky, and the ink every paper layer's shadow is made of
+    "night": "#152044",
+    "night_deep": "#0e1733",
+    "ink_shadow": "#0a1024",
+    # snow, near to far
+    "snow": "#f6f2ea",
+    "snow_cool": "#e6ecf4",
+    "snow_mid": "#c3d0e3",
+    "snow_far": "#8fa5c6",
+    # greenery, berries and gold
+    "pine": "#1f4d3a",
+    "pine_light": "#2f6b4f",
+    "berry": "#c8323a",
+    "berry_light": "#e2483d",
+    "berry_deep": "#8f1f2a",
+    "gold": "#f2c14e",
+    "gold_deep": "#c99526",
+    # card paper, kraft labels and twine
+    "paper": "#f7efe2",
+    "paper_edge": "#e3d5bf",
+    "kraft": "#e9dcc6",
+    "kraft_deep": "#c9b18c",
+    "twine": "#a8553a",
+    # text on paper
+    "ink": "#1d2a44",
+    "ink_soft": "#3a4560",
+    "muted": "#6b7386",
+    # text on the night sky
+    "cream": "#f6efe2",
+    "cream_soft": "#c9d3e6",
+    # the cottage and the tree trunks
+    "wood": "#7a2f3a",
+    "bark": "#4a2f22",
+    "window": "#f2c14e",
+    "bulbs": ["#e2483d", "#f2c14e", "#3fa66b", "#5ab0e0"],
+    # one paper band per project, also the toolkit's group colours
+    "bands": {"red": "#c8323a", "green": "#2f6b4f", "gold": "#d9a23a", "blue": "#3a6ea5"},
+    # things drawn straight on the page (headings) need a version for each GitHub theme
+    "on_dark": {"shadow": "#000000", "shadow_alpha": 0.55, "snow": "#c9d3e6"},
+    "on_light": {"shadow": "#1d2a44", "shadow_alpha": 0.22, "snow": "#9fb0c8"},
+}
+
 THEMES = {"halloween": HALLOWEEN, "aero": AERO}
