@@ -125,6 +125,20 @@ def star_d(cx: float, cy: float, r: float, inner: float = 0.45) -> str:
     return poly_d(pts)
 
 
+def folded_star(cx: float, cy: float, r: float, light: str, dark: str, inner: float = 0.42) -> str:
+    """A star folded from paper, point up: each point has a lit half and a shaded half,
+    creased down the middle."""
+    tips, valleys = [], []
+    for i in range(5):
+        a = -math.pi / 2 + i * 2 * math.pi / 5
+        tips.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        b = a + math.pi / 5
+        valleys.append((cx + r * inner * math.cos(b), cy + r * inner * math.sin(b)))
+    lit = "".join(poly_d([(cx, cy), valleys[i - 1], tips[i]]) for i in range(5))
+    shade = "".join(poly_d([(cx, cy), tips[i], valleys[i]]) for i in range(5))
+    return f'<path d="{lit}" fill="{light}"/><path d="{shade}" fill="{dark}"/>'
+
+
 def pine(d: Doc, T: dict, x: float, base: float, h: float, *, snow: bool = True, light: str = "right",
          jitter: float = 0.7) -> str:
     """A paper pine standing on `base`, `h` tall: stacked tiers with drooping branch tips,

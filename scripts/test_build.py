@@ -118,6 +118,61 @@ def test_snow_rests_across_the_scene() -> None:
     check("snow: flakes are spread out, not on one line", len({round(y) for y in ys}) > 6)
 
 
+def test_folded_star_has_light_and_dark_facets() -> None:
+    from art import paper
+    out = paper.folded_star(0, 0, 10, "#fff000", "#000fff")
+    light = re.search(r'<path d="([^"]*)" fill="#fff000"', out)
+    dark = re.search(r'<path d="([^"]*)" fill="#000fff"', out)
+    check("folded star: five light facets", bool(light) and light.group(1).count("M") == 5)
+    check("folded star: five dark facets", bool(dark) and dark.group(1).count("M") == 5)
+
+
+# ----- Grace's Christmas poses ----------------------------------------------------------
+
+
+def raises_value_error(call) -> bool:
+    try:
+        call()
+    except ValueError:
+        return True
+    return False
+
+
+def test_grace_wears_a_santa_hat() -> None:
+    from art.grace import grace
+    from art.theme import CHRISTMAS as T
+    santa = grace(Doc(10, 10, "t"), T, hat="santa", arm=None, cubes=False)
+    bare = grace(Doc(10, 10, "t"), T, hat=None, arm=None, cubes=False)
+    check("santa hat: red with white fur", T["berry"] in santa and T["snow"] in santa)
+    check("santa hat: wobbles like a hat", 'class="hat"' in santa)
+    check("no hat: draws no hat", 'class="hat"' not in bare and T["snow"] not in bare)
+
+
+def test_grace_lifts_the_star_once() -> None:
+    from art.grace import grace
+    from art.theme import CHRISTMAS as T
+    d = Doc(10, 10, "t")
+    out = grace(d, T, hat="santa", arm="star", cubes=False)
+    rules = re.findall(r"\.lift[\w-]*\{([^}]*)\}", "".join(d.css))
+    check("star lift: Grace has a lifting arm", 'class="lift' in out)
+    check("star lift: plays once and holds its end", bool(rules) and all("both" in r and "infinite" not in r for r in rules))
+    check("star lift: no floating cubes", "cube" not in out)
+
+
+def test_grace_refuses_unknown_poses() -> None:
+    from art.grace import grace
+    from art.theme import CHRISTMAS as T
+    check("grace: refuses an unknown arm", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, arm="juggle")))
+    check("grace: refuses an unknown hat", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, hat="crown")))
+
+
+def test_star_rises_above_her_shoulder() -> None:
+    from art.grace import LIFT_ANGLE, LIFT_END, LIFT_START, SHOULDER_R, star_at
+    check("star lift: at rest the star hangs below her shoulder", star_at(0)[1] > SHOULDER_R[1])
+    check("star lift: the star ends well above her shoulder", star_at(LIFT_ANGLE)[1] < SHOULDER_R[1] - 100)
+    check("star lift: starts before it ends", 0 < LIFT_START < LIFT_END)
+
+
 if __name__ == "__main__":
     for test in [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]:
         try:
