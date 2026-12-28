@@ -29,10 +29,11 @@ def check(name: str, ok: bool) -> None:
         failures.append(name)
 
 
-def refuses(draw, T: dict, card: dict, **changes) -> bool:
+def refuses(draw, card: dict, **changes) -> bool:
     """True when drawing the card with these changes stops with a ValueError."""
+    from art.theme import WINTER
     try:
-        draw(T, dict(card, **changes))
+        draw(WINTER, dict(card, **changes))
     except ValueError:
         return True
     return False
@@ -40,24 +41,65 @@ def refuses(draw, T: dict, card: dict, **changes) -> bool:
 
 LONG_TITLE = "A project title far too long to fit on the card, however wide that card may be"
 LONG_LINE = "A tagline line that runs on and on, well past the right edge of any card that could ever hold it"
-# how many tagline lines each card has room for
-MAX_LINES = {("halloween", "project_card"): 3, ("halloween", "wide_card"): 2,
-             ("aero", "project_card"): 2, ("aero", "wide_card"): 2}
 
 
 def test_cards_refuse_text_that_does_not_fit() -> None:
-    for theme, drawers in build.DRAWERS.items():
-        T = build.THEMES[theme]
-        for card, base in (("project_card", PROJECTS[0]), ("wide_card", ALSO_BUILT)):
-            draw, name, n = getattr(drawers, card), f"{theme} {card}", MAX_LINES[theme, card]
-            check(f"{name}: draws the real content", not refuses(draw, T, base))
-            check(f"{name}: refuses a long title", refuses(draw, T, base, title=LONG_TITLE))
-            check(f"{name}: refuses a tagline line that is too long", refuses(draw, T, base, tagline=[LONG_LINE]))
-            check(f"{name}: takes {n} tagline lines", not refuses(draw, T, base, tagline=["A short line."] * n))
-            check(f"{name}: refuses {n + 1} tagline lines", refuses(draw, T, base, tagline=["A short line."] * (n + 1)))
-            check(f"{name}: refuses a row of tags that is too long", refuses(draw, T, base, tags=["PostgreSQL"] * 14))
-            check(f"{name}: refuses a stat wider than its column",
-                  refuses(draw, T, base, stats=[("1", "a label far too long to fit its column")] * 3))
+    from art import cards
+    for name, draw, base in (("project card", cards.project_card, PROJECTS[0]), ("wide card", cards.wide_card, ALSO_BUILT)):
+        check(f"{name}: draws the real content", not refuses(draw, base))
+        check(f"{name}: refuses a long title", refuses(draw, base, title=LONG_TITLE))
+        check(f"{name}: refuses a tagline line that is too long", refuses(draw, base, tagline=[LONG_LINE]))
+        check(f"{name}: takes 2 tagline lines", not refuses(draw, base, tagline=["A short line."] * 2))
+        check(f"{name}: refuses 3 tagline lines", refuses(draw, base, tagline=["A short line."] * 3))
+        check(f"{name}: refuses a row of tags that is too long", refuses(draw, base, tags=["PostgreSQL"] * 14))
+        check(f"{name}: refuses a stat wider than its column",
+              refuses(draw, base, stats=[("1", "a label far too long to fit its column")] * 3))
+        check(f"{name}: refuses a scene it doesn't know", refuses(draw, base, scene="volcano"))
+
+
+_card_cache: dict[str, str] = {}
+
+
+def card_svg(slug: str) -> str:
+    if slug not in _card_cache:
+        from art import cards
+        from art.theme import WINTER
+        p = {q["slug"]: q for q in PROJECTS + [ALSO_BUILT]}[slug]
+        _card_cache[slug] = (cards.wide_card if p is ALSO_BUILT else cards.project_card)(WINTER, p)
+    return _card_cache[slug]
+
+
+def test_cards_are_drawn_for_animation() -> None:
+    import check as checker
+    for p in PROJECTS + [ALSO_BUILT]:
+        svg = card_svg(p["slug"])
+        check(f"{p['slug']}: moves", "@keyframes" in svg)
+        check(f"{p['slug']}: no filters", checker.filters_in_animation(svg) == [])
+        check(f"{p['slug']}: no opacity on groups", group_opacity(svg) == [])
+        check(f"{p['slug']}: nothing from outside the file", checker.outside_references(svg) == [])
+
+
+def test_every_snowflake_is_unique_except_the_fakes() -> None:
+    svg = card_svg("review-authenticity-engine")
+    fake = re.findall(r'<path class="fake" d="([^"]+)"', svg)
+    real = re.findall(r'<path class="flake" d="([^"]+)"', svg)
+    check("review card: three fake flakes, all the same", len(fake) == 3 and len(set(fake)) == 1)
+    check("review card: at least four real flakes, all different", len(real) >= 4 and len(set(real)) == len(real))
+    check("review card: no real flake looks like the fakes", not set(real) & set(fake))
+
+
+def test_lighthouse_finds_the_duplicate_bill() -> None:
+    from art import card_scenes
+    numbers = [b.number for b in card_scenes.BILLS]
+    twice = [n for n in numbers if numbers.count(n) > 1]
+    check("apguard card: exactly one bill number is there twice", len(twice) == 2)
+    check("apguard card: the later copy is the one flagged", [b.bad for b in card_scenes.BILLS] == [n in numbers[:i] for i, n in enumerate(numbers)])
+    seen = [card_scenes.seen_at(b) for b in card_scenes.BILLS]
+    check("apguard card: the beam reaches the boats one after another", seen == sorted(seen) and len(set(seen)) == len(seen))
+    svg = card_svg("apguard")
+    rules = rules_outside_keyframes(svg)
+    hidden = [n for n, body in re.findall(r"\.(verdict\d*)\{([^}]*)\}", rules) if re.search(r"opacity:0(?![.\d])|scale\(0\)", body)]
+    check("apguard card: with motion off every verdict shows", has_class(svg, "verdict") == len(numbers) and hidden == [])
 
 
 def test_template_keeps_a_literal_dollar_sign() -> None:
@@ -290,6 +332,60 @@ def test_hero_rests_on_the_finished_scene() -> None:
     skater = re.findall(r"\.skater(?![\w-])[^{]*\{([^}]*)\}", rules)
     check("hero: with motion off Grace stands at the end of the word", bool(skater) and "transform:translate(" in skater[0])
     check("hero: with motion off no snow cap is hidden", "opacity:0" not in "".join(re.findall(r"\.plop[^{]*\{([^}]*)\}", rules)))
+
+
+def overridden(svg: str) -> list[str]:
+    """Elements with an attribute that their own animation sets too. The animation always wins,
+    so the attribute does nothing, or a carefully placed shape jumps somewhere else."""
+    css = "".join(re.findall(r"<style>(.*?)</style>", svg, re.S))
+    frames = {name: set(re.findall(r"(?<=[{;])([a-z-]+):", body))
+              for name, body in re.findall(r"@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)", css)}
+    moves = {cls: frames.get(name, set()) for cls, name in re.findall(r"\.([\w-]+)\{[^}]*?animation:([\w-]+)", rules_outside_keyframes(svg))}
+    bad = []
+    for tag in re.findall(r"<[a-z]+\b[^>]*>", svg):
+        names = (re.search(r'\sclass="([^"]*)"', tag) or [None, ""])[1].split()
+        props = set().union(*(moves.get(n, set()) for n in names), frames.get((re.search(r"animation:([\w-]+)", tag) or [None, ""])[1], set()))
+        bad += [tag for prop in props if re.search(rf'\s{prop}="', tag)]
+    return bad
+
+
+def test_animations_do_not_fight_attributes() -> None:
+    from art import cards
+    from art.theme import WINTER as T
+    from content import ALSO_BUILT, PROJECTS
+    fight = '<svg><style>.a{animation:x 1s}@keyframes x{0%{fill-opacity:1}}</style><path class="a" fill-opacity=".2"/></svg>'
+    peace = '<svg><style>.a{animation:x 1s}@keyframes x{0%{fill-opacity:1}}</style><path class="a" fill="#fff"/></svg>'
+    inline = '<svg><style>@keyframes x{to{transform:none}}</style><g style="animation:x 1s" transform="scale(2)"/></svg>'
+    check("overridden: catches an attribute the animation replaces", len(overridden(fight)) == 1 and len(overridden(inline)) == 1)
+    check("overridden: leaves the rest alone", overridden(peace) == [])
+    check("hero: no animation fights an attribute", overridden(hero_svg()) == [])
+    for p in PROJECTS:
+        check(f'{p["title"]}: no animation fights an attribute', overridden(cards.project_card(T, p)) == [])
+    check("wide card: no animation fights an attribute", overridden(cards.wide_card(T, ALSO_BUILT)) == [])
+
+
+def test_no_dark_edge_under_the_words() -> None:
+    """The night sky behind a card must stop just under the snow. Where dark paper lies under the
+    light sheet all the way to the edge, it shows as a dark hairline around the words."""
+    from art import cards
+    from art.theme import WINTER as T
+    from content import ALSO_BUILT, PROJECTS
+    for p in PROJECTS:
+        svg = cards.project_card(T, p)
+        back = re.search(rf'<path class="back" d="([^"]*)" fill="{T["sky"][0]}"', svg)
+        check(f'{p["title"]}: the sky stops under the snow', bool(back) and max(y for _, y in path_points(back.group(1))) <= 318)
+    back = re.search(rf'<path class="back" d="([^"]*)" fill="{T["sky"][0]}"', cards.wide_card(T, ALSO_BUILT))
+    top = [x for x, y in path_points(back.group(1)) if y == 0] if back else []
+    check("wide card: the sky stops under the snow", bool(top) and max(top) <= 525 and max(y for _, y in path_points(back.group(1))) <= 400)
+
+
+def test_wide_card_has_round_corners() -> None:
+    from art import cards
+    from art.theme import WINTER as T
+    from content import ALSO_BUILT
+    svg = cards.wide_card(T, ALSO_BUILT)
+    into = re.search(r"([\d.-]+) ([\d.-]+)H1256A24 24 0 0 1 1280 24", svg)
+    check("wide card: the sheet turns its top corner from the very top edge", bool(into) and float(into.group(2)) == 0)
 
 
 def test_animated_art_has_no_filters() -> None:

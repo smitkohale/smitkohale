@@ -240,9 +240,9 @@ def hero(T: dict) -> str:
     s += [ice, _hello(d, T, run), clean_ice, on_ice, machine, _skater(d, T, run)]
 
     bank = paper.ridge(BANK, rng, step=11, jitter=1.2)
-    for x, base, h in ((10, 548, 196), (62, 556, 118), (1268, 552, 236), (1226, 562, 96)):
+    for x, base, h in ((10, 534, 182), (62, 535, 98), (1268, 534, 218), (1224, 536, 72)):
         s.append(paper.cast(paper.pine_outline_d(x, base, h), 2) + paper.pine(d, T, x, base, h))
-    s.append(paper.layer(bank, W, H, T["snow"], depth=2, lip=0, corner=CORNER))
+    s.append(paper.layer(bank, W, H, mix(T["snow"], T["snow_cool"], 0.45), depth=2, lip=0.6, corner=CORNER))
     s += [twigs(T, 186, 538, 34, rng), twigs(T, 1010, 546, 28, rng)]
 
     s.append(_name(d, T))
