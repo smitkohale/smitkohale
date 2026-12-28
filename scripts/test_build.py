@@ -79,6 +79,41 @@ def test_cards_are_drawn_for_animation() -> None:
         check(f"{p['slug']}: nothing from outside the file", checker.outside_references(svg) == [])
 
 
+def test_wrap_breaks_lines_between_words() -> None:
+    from art.fit import wrap
+    from art.typeset import sans
+    face, text = sans(500), "one two three four five six seven eight nine ten"
+    lines = wrap(face, text, 24, 200)
+    check("wrap: keeps every word in order", " ".join(lines) == text and len(lines) > 1)
+    check("wrap: no line is too wide", all(face.width(line, 24) <= 200 for line in lines))
+    check("wrap: fills each line as far as it can", all(face.width(a + " " + b.split()[0], 24) > 200 for a, b in zip(lines, lines[1:])))
+    check("wrap: a short text stays on one line", wrap(face, "one two", 24, 200) == ["one two"])
+
+
+def test_phone_card_is_the_wide_card_stacked() -> None:
+    import check as checker
+    from art import cards
+    from art.theme import WINTER as T
+    svg, wide = cards.phone_card(T, ALSO_BUILT), card_svg(ALSO_BUILT["slug"])
+    w, h = size_of(svg)
+    check("phone card: as wide as the other phone pictures", w == 640)
+    check("phone card: shorter than a phone screen", h * 358 / w <= 440)
+    told = lambda s: re.findall(r"<title[^>]*>(.*?)</title>|<desc>(.*?)</desc>", s)
+    check("phone card: the same title and description as the wide one", len(told(svg)) == 2 and told(svg) == told(wide))
+    check("phone card: moves, cheaply and with nothing from outside", "@keyframes" in svg and checker.filters_in_animation(svg) == []
+          and group_opacity(svg) == [] and overridden(svg) == [] and checker.outside_references(svg) == [])
+    check("phone card: the same shop", all(has_class(svg, name) for name in ("lamp", "swing", "slide", "tailcat")))
+    back = re.search(rf'<path class="back" d="([^"]*)" fill="{T["sky"][0]}"', svg)
+    check("phone card: the sky stops under the snow", bool(back) and max(y for _, y in path_points(back.group(1))) <= h * 0.6)
+    for name, picture, width in (("phone card", svg, w), ("wide card", wide, 560)):
+        flakes = [float(x) for sheet in re.findall(r'<g id="flakes[^"]*">(.*?)</g>', picture) for x in re.findall(r'cx="([\d.]+)"', sheet)]
+        check(f"{name}: it snows all along the street", min(flakes) < width * 0.1 and max(flakes) > width * 0.9)
+        street = [max(x for x, _ in path_points(d)) for d in re.findall(rf' d="([^"]*)" fill="{T["snow_cool"]}"', picture) if len(path_points(d)) > 20]
+        check(f"{name}: the street runs across the whole scene", bool(street) and max(street) >= width)
+    check("phone card: refuses a long title", refuses(cards.phone_card, ALSO_BUILT, title=LONG_TITLE))
+    check("phone card: refuses a tagline of four lines", refuses(cards.phone_card, ALSO_BUILT, tagline=[LONG_LINE, LONG_LINE]))
+
+
 def test_every_snowflake_is_unique_except_the_fakes() -> None:
     svg = card_svg("review-authenticity-engine")
     fake = re.findall(r'<path class="fake" d="([^"]+)"', svg)

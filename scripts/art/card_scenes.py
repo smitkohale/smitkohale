@@ -563,10 +563,15 @@ def _turning_block(d: Doc, T: dict, x: float, y: float, side: float) -> str:
             f'<g transform="translate({f(x)} {f(y)})"><g class="face-a">{face("#f1e6d2", T["teal_deep"])}</g><g class="face-b">{face("#d9c9ac", T["teal_deep"])}</g></g>')
 
 
-def shop(d: Doc, T: dict) -> str:
+def shop(d: Doc, T: dict, across: float = SHOP_W) -> str:
+    """The shop, SHOP_W wide. When the picture is wider `across`, it stands in the middle and the
+    street goes on to both sides."""
     rng = d.rng
+    side = (across - SHOP_W) / 2
+    here = lambda parts: f'<g transform="translate({f(side)} 0)">{"".join(parts)}</g>' if side else "".join(parts)
     wall, wall_deep, trim = "#1f5a5c", "#17464a", "#f1e6d2"
-    out = [_sky(d, T, rng, SHOP_W, SHOP_H - 28, horizon=250), stars(d, T, 20, (16, 14, SHOP_W - 40, 190), avoid=[(80, 40, 500, 400)], gap=34)]
+    sky = _sky(d, T, rng, across, SHOP_H - 28, horizon=250) + stars(d, T, 20, (16, 14, across - 40, 190), avoid=[(80 + side, 40, 500 + side, 400)], gap=34)
+    out = []
     # roofs further up the street
     roofs = poly_d([(-10, 400), (-10, 250), (18, 226), (46, 250), (46, 272), (70, 272), (70, 400)]) + poly_d([(486, 400), (486, 236), (520, 204), (556, 236), (556, 400)])
     out.append(paper.cast(roofs, 1) + f'<path d="{roofs}" fill="{mix(T["sky"][2], T["wood_deep"], 0.25)}"/>'
@@ -633,11 +638,10 @@ def shop(d: Doc, T: dict) -> str:
     out.append(f'<path d="{paper.circle_d(44, 176, 44)}" fill="{T["amber"]}" fill-opacity=".1"/><path d="{paper.circle_d(44, 176, 29)}" fill="{T["amber"]}" fill-opacity=".16"/>'
                + f'<path d="M44 {ground + 6}V196" stroke="#1b2433" stroke-width="6"/><path d="{poly_d([(31, 160), (57, 160), (52, 194), (36, 194)])}" fill="{T["amber"]}"/>'
                + f'<path d="{poly_d([(27, 161), (61, 161), (52, 148), (36, 148)])}" fill="#1b2433"/><path d="M29 158Q32 144 44 141Q57 144 60 158Q50 152 44 155T29 158Z" fill="{T["snow"]}"/>')
-    street = paper.ridge([(-20, 388), (120, 394), (260, 386), (420, 393), (600, 384)], rng, 11, 1.2)
-    out.append(paper.layer(street, SHOP_W + 100, SHOP_H, T["snow_cool"], depth=2, lip=0.6, corner=24))
-    out.append(f'<path d="{poly_d([(wx0, ground + 6), (wx1, ground + 6), (wx1 + 34, SHOP_H - 4), (wx0 - 20, SHOP_H - 4)])}{poly_d([(400, ground + 6), (450, ground + 6), (474, SHOP_H - 4), (404, SHOP_H - 4)])}" fill="{T["amber"]}" fill-opacity=".34"/>')
-    out.append(paper.snowfall(d, (0, 0, SHOP_W, SHOP_H - 6), 34, T["snow"], size=(1.3, 2.8), speed=32))
-    return "".join(out)
+    street = paper.ridge([(-20, 388), (120, 394), (260, 386), (420, 393), (across + 40, 384)], rng, 11, 1.2)
+    street = paper.layer(street, across + 100, SHOP_H, T["snow_cool"], depth=2, lip=0.6, corner=0 if side else 24)
+    light = (f'<path d="{poly_d([(wx0, ground + 6), (wx1, ground + 6), (wx1 + 34, SHOP_H - 4), (wx0 - 20, SHOP_H - 4)])}{poly_d([(400, ground + 6), (450, ground + 6), (474, SHOP_H - 4), (404, SHOP_H - 4)])}" fill="{T["amber"]}" fill-opacity=".34"/>')
+    return sky + here(out) + street + here([light]) + paper.snowfall(d, (0, 0, across, SHOP_H - 6), 34, T["snow"], size=(1.3, 2.8), speed=32)
 
 
 SCENES = {

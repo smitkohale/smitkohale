@@ -13,3 +13,15 @@ def fit_lines(card: str, lines, room: int) -> None:
     """Stops the build when the tagline has more lines than the card has room for."""
     if len(lines) > room:
         raise ValueError(f"{card}: the tagline has {len(lines)} lines, but only {room} fit")
+
+
+def wrap(face, text: str, size: float, room: float) -> list[str]:
+    """The text broken into lines no wider than `room`, each as full as it can be."""
+    lines = [""]
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if lines[-1] and face.width(longer, size) > room:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return lines

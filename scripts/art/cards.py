@@ -10,16 +10,17 @@ import random
 
 from . import paper
 from .card_scenes import SCENES
-from .fit import fit, fit_lines
+from .fit import fit, fit_lines, wrap
 from .svg import Doc, f, mix, pivot, poly_d
 from .typeset import display, sans
 
 CARD_W, CARD_H = 640, 616
 WIDE_W, WIDE_H = 1280, 424
+PHONE_H = 764             # the wide card, stacked for a phone
 WORDS_X = 582             # where the wide card's words begin
 CORNER, PAD = 24, 36
 TITLE, KICKER, BODY, NUMBER, LABEL, TOOLS = 46, 18, 24, 44, 18.5, 20
-MAX_LINES = 2
+MAX_LINES, PHONE_LINES = 2, 3
 
 
 def snow_paper(T: dict) -> str:
@@ -55,25 +56,27 @@ def ski_tracks(T: dict, x0: float, x1: float, y: float) -> str:
     return f'<path d="{track(0)}{track(5)}" stroke="{T["snow_mid"]}" stroke-width="2" stroke-linecap="round"/>'
 
 
-def _words(d: Doc, T: dict, p: dict, x: float, y: float, w: float, gap: float = 0.0) -> str:
+def _words(d: Doc, T: dict, p: dict, x: float, y: float, w: float, gap: float = 0.0, max_lines: int = MAX_LINES,
+           flag_up: float = 0.0) -> str:
     """Title, kicker, tagline, three numbers and the tools, from `y` down, in a column `w` wide.
-    `gap` spreads the blocks out."""
+    `gap` spreads the blocks out. `flag_up` plants the flag higher; from 8 up, the kicker can run
+    under it."""
     fr, bold, text = display(), sans(700), sans(500)
     card, right = p["title"], x + w
     status, live = p["status"]
     fit(card, "the title", fr.width(p["title"], TITLE), w - flag_w(status) - 18)
-    fit(card, "the kicker", bold.width(p["kicker"], KICKER, 0.12), w - flag_w(status) - 18)
-    fit_lines(card, p["tagline"], MAX_LINES)
+    fit(card, "the kicker", bold.width(p["kicker"], KICKER, 0.12), w if flag_up >= 8 else w - flag_w(status) - 18)
+    fit_lines(card, p["tagline"], max_lines)
     for line in p["tagline"]:
         fit(card, "a tagline line", text.width(line, BODY), w)
     tools = "  ·  ".join(p["tags"])
     fit(card, "the row of tags", bold.width(tools, TOOLS), w)
     ink, soft, accent = T["ink"], T["ink_soft"], mix(T["teal_deep"], paper.INK, 0.3)
     y_tag = y + 72 + gap
-    y_num = y_tag + 32 * (MAX_LINES - 1) + 60 + gap
+    y_num = y_tag + 32 * (max_lines - 1) + 60 + gap
     out = [fr.text(d, p["title"], x, y, TITLE, ink),
            bold.text(d, p["kicker"], x + 1, y + 30, KICKER, accent, tracking=0.12),
-           flag(d, T, status, right, y + 6, live)]
+           flag(d, T, status, right, y + 6 - flag_up, live)]
     out += [text.text(d, line, x, y_tag + 32 * i, BODY, soft) for i, line in enumerate(p["tagline"])]
     # each number gets the width it needs, and the room left over is shared out between them
     label_face = sans(600)
@@ -102,16 +105,30 @@ def _back(T: dict, points: str) -> str:
     return f'<path class="back" d="{points}" fill="{T["sky"][0]}"/>'
 
 
-def project_card(T: dict, p: dict) -> str:
-    """Half the page wide: the scene above, the words on the snow below."""
-    d = _open(p, CARD_W, CARD_H)
-    scene = SCENES[p["scene"]][0](d, T)
+def _stacked(d: Doc, T: dict, p: dict, h: float, snow: int, scene: str, words) -> str:
+    """A card with the scene above and the words on the snow below, which begins at about `snow`."""
     rng = random.Random(len(p["title"]))
-    edge = paper.ridge([(-20, 311), (130, 300 + rng.uniform(-6, 4)), (330, 308 + rng.uniform(-5, 5)), (520, 300 + rng.uniform(-5, 5)), (660, 311)], rng, step=11, jitter=1.3)
-    d.add(_back(T, f"M0 318L0 24C0 10.7 10.7 0 24 0L{CARD_W - 24} 0C{CARD_W - 10.7} 0 {CARD_W} 10.7 {CARD_W} 24L{CARD_W} 318Z"), scene,
-          paper.layer(edge, CARD_W, CARD_H, snow_paper(T), depth=3, lip=0.8, corner=CORNER),
-          _words(d, T, p, PAD, 364, CARD_W - 2 * PAD), paper.grain(d, CARD_W, CARD_H, 0.2, CORNER))
+    edge = paper.ridge([(-20, snow), (130, snow - 11 + rng.uniform(-6, 4)), (330, snow - 3 + rng.uniform(-5, 5)),
+                        (520, snow - 11 + rng.uniform(-5, 5)), (660, snow)], rng, step=11, jitter=1.3)
+    under = snow + 7
+    d.add(_back(T, f"M0 {under}L0 24C0 10.7 10.7 0 24 0L{CARD_W - 24} 0C{CARD_W - 10.7} 0 {CARD_W} 10.7 {CARD_W} 24L{CARD_W} {under}Z"), scene,
+          paper.layer(edge, CARD_W, h, snow_paper(T), depth=3, lip=0.8, corner=CORNER), words(), paper.grain(d, CARD_W, h, 0.2, CORNER))
     return d.render()
+
+
+def project_card(T: dict, p: dict) -> str:
+    """Half the page wide."""
+    d = _open(p, CARD_W, CARD_H)
+    return _stacked(d, T, p, CARD_H, 311, SCENES[p["scene"]][0](d, T), lambda: _words(d, T, p, PAD, 364, CARD_W - 2 * PAD))
+
+
+def phone_card(T: dict, p: dict) -> str:
+    """The wide card for a phone. Its tagline is broken into narrower lines."""
+    d = _open(p, CARD_W, PHONE_H)
+    room = CARD_W - 2 * PAD
+    narrow = dict(p, tagline=wrap(sans(500), " ".join(p["tagline"]), BODY, room))
+    return _stacked(d, T, p, PHONE_H, 418, SCENES[p["scene"]][0](d, T, CARD_W),
+                    lambda: _words(d, T, narrow, PAD, 472, room, gap=2, max_lines=PHONE_LINES, flag_up=8))
 
 
 def wide_card(T: dict, p: dict) -> str:
