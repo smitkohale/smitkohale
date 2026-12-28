@@ -46,6 +46,21 @@ def smooth_d(points, close: bool = True, tension: float = 0.5, digits: int = 1) 
     return d + ("Z" if close else "")
 
 
+def pivot(px: float, py: float, cls: str, inner: str, style: str = "") -> str:
+    """Wraps `inner` so CSS transforms on `cls` turn and scale around (px, py). The animated
+    group itself never has a transform attribute, which its CSS transform would replace."""
+    st = f' style="{style}"' if style else ""
+    return (f'<g transform="translate({f(px)} {f(py)})"><g class="{cls}"{st}>'
+            f'<g transform="translate({f(-px)} {f(-py)})">{inner}</g></g></g>')
+
+
+def keyframes(name: str, total: float, frames) -> str:
+    """@keyframes from (seconds, css) pairs; the seconds become percentages of `total`, so a
+    story told in seconds stays readable."""
+    stops = "".join(f"{f(t / total * 100, 2)}%{{{css}}}" for t, css in frames)
+    return f"@keyframes {name}{{{stops}}}"
+
+
 def lerp(a, b, t):
     return a + (b - a) * t
 

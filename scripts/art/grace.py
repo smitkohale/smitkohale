@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import math
 
-from .svg import Doc, f, poly_d, rot, smooth_d
+from .svg import Doc, f, mix, poly_d, rot, smooth_d
+from .svg import pivot as _pivot
 
 # Colours sampled from the master render (see the build script and docs/DESIGN.md).
 C = {
@@ -24,15 +25,9 @@ C = {
 
 NECK = (690, 715)
 SHOULDER_R = (829, 722)
+SHOULDER_L = (553, 722)
 AHOGE_BASE = (690, 330)
 TAIL_BASE = (860, 830)
-
-
-def _pivot(px: float, py: float, cls: str, inner: str, style: str = "") -> str:
-    """Wraps `inner` so CSS transforms on `cls` turn around (px, py)."""
-    st = f' style="{style}"' if style else ""
-    return (f'<g transform="translate({f(px)} {f(py)})"><g class="{cls}"{st}>'
-            f'<g transform="translate({f(-px)} {f(-py)})">{inner}</g></g></g>')
 
 
 def _rect(x0, y0, x1, y1, fill, rx=0, extra=""):
@@ -280,7 +275,7 @@ def witch_hat(T: dict) -> str:
 
 def _fluff_d(points) -> str:
     """A closed outline through `points` (clockwise on screen) whose every stretch bulges
-    outwards in a small arc, like the fluffy edge of fur or a pompom."""
+    outwards in a small arc, like the edge of a woolly pompom."""
     out = [f"M{f(points[0][0])} {f(points[0][1])}"]
     for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
         r = math.hypot(x1 - x0, y1 - y0) * 0.62
@@ -288,100 +283,51 @@ def _fluff_d(points) -> str:
     return "".join(out) + "Z"
 
 
-def _band(cx, cy, length, thick, angle, step=22.0):
-    """Points round a stadium (a band with round ends), clockwise, about `step` apart."""
-    half, r = length / 2 - thick / 2, thick / 2
-    pts = []
-    n = max(2, round(2 * half / step))
-    pts += [(-half + 2 * half * k / n, -r) for k in range(n)]              # top, left to right
-    m = max(3, round(math.pi * r / step))
-    pts += [(half + r * math.sin(math.pi * k / m), -r * math.cos(math.pi * k / m)) for k in range(m)]
-    pts += [(half - 2 * half * k / n, r) for k in range(n)]                 # bottom, right to left
-    pts += [(-half - r * math.sin(math.pi * k / m), r * math.cos(math.pi * k / m)) for k in range(m)]
-    return [(cx + x, cy + y) for x, y in rot(pts, angle)]
-
-
 def _circle_pts(cx, cy, r, n):
     return [(cx + r * math.cos(2 * math.pi * k / n - math.pi / 2), cy + r * math.sin(2 * math.pi * k / n - math.pi / 2))
             for k in range(n)]
 
 
-SANTA_TIP = (430, 214)
+def beanie(T: dict) -> str:
+    """A knitted hat in mustard with a teal zigzag, a ribbed brim and a pompom. Her top strand
+    of hair pokes out behind it."""
+    wool, deep, light = T["mustard"], T["mustard_deep"], mix(T["mustard"], "#ffffff", 0.28)
+    dome = [(478, 330), (476, 262), (506, 196), (566, 152), (640, 138), (716, 150), (778, 192), (812, 256), (818, 330)]
+    shade = [(700, 146), (760, 176), (806, 240), (818, 330), (742, 330), (748, 256), (732, 192)]
+    zig = [(482 + 330 * i / 12, 252 + (13 if i % 2 else -13) - 16 * math.sin(math.pi * i / 12)) for i in range(13)]
+    stitches = "".join(f"M{f(520 + 44 * i)} {f(208 - 26 * math.sin(math.pi * (i + 1) / 8))}l12 16l12 -16" for i in range(6))
+    ribs = "".join(f"M{f(492 + 26 * i)} 294v52" for i in range(13))
+    pom = _fluff_d(_circle_pts(640, 118, 50, 11))
+    pom_shade = _fluff_d(_circle_pts(650, 130, 34, 9))
+    return (_pivot(640, 150, "charm", f'<path d="{pom}" fill="{T["snow"]}"/><path d="{pom_shade}" fill="{T["snow_mid"]}"/>')
+            + f'<path d="{smooth_d(dome, tension=0.8)}" fill="{wool}"/>'
+            + f'<path d="{smooth_d(shade, tension=0.8)}" fill="{deep}" fill-opacity=".55"/>'
+            + f'<path d="{stitches}" stroke="{deep}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            + f'<path d="{poly_d(zig, close=False)}" stroke="{C["teal"]}" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>'
+            + _rect(464, 288, 830, 352, wool, 26)
+            + f'<path d="{ribs}" stroke="{deep}" stroke-width="7" stroke-linecap="round"/>'
+            + _rect(480, 293, 814, 301, light, 4))
 
 
-def santa_hat(T: dict) -> str:
-    """A Santa hat in cut paper colours: a red cone flopping over to the left, a fluffy
-    white band and a pompom that swings. It sits left of the top strand of hair."""
-    red, shade, light = T["berry"], T["berry_deep"], T["berry_light"]
-    fur, fur_shade = T["snow"], T["snow_mid"]
-    cone = [(486, 306), (500, 236), (526, 178), (482, 184), (446, 200), SANTA_TIP, (452, 168), (500, 128),
-            (566, 104), (626, 112), (668, 156), (692, 226), (706, 300)]
-    under = [(526, 178), (482, 184), (446, 200), SANTA_TIP, (470, 196), (520, 192), (540, 200)]
-    lit = [(566, 104), (626, 112), (668, 156), (692, 226), (706, 300), (680, 300), (662, 222), (636, 158), (600, 122)]
-    band = _band(592, 304, 268, 58, -4.5)
-    band_shade = [(x, y + 7) for x, y in band]
-    pom = _fluff_d(_circle_pts(SANTA_TIP[0] - 4, SANTA_TIP[1] + 18, 33, 9))
-    pom_shade = _fluff_d(_circle_pts(SANTA_TIP[0] + 2, SANTA_TIP[1] + 26, 25, 8))
-    pompom = (f'<path d="{pom}" fill="{fur}"/>'
-              f'<path d="{pom_shade}" fill="{fur_shade}" opacity=".5"/>')
-    return (f'<path d="{smooth_d(cone)}" fill="{red}"/>'
-            f'<path d="{smooth_d(lit)}" fill="{light}"/>'
-            f'<path d="{smooth_d(under, close=True)}" fill="{shade}"/>'
-            f'<path d="{_fluff_d(band_shade)}" fill="{fur_shade}"/>'
-            f'<path d="{_fluff_d(band)}" fill="{fur}"/>'
-            + _pivot(*SANTA_TIP, "charm", pompom))
+SKATE_SOLE = 976    # where the blades touch the ice, in master pixels
 
 
-# The star Grace lifts to the treetop in the Christmas banner. It is held just past her fist
-# and drawn upright; LIFT_ANGLE is a multiple of 72 degrees, so it is upright again when raised.
-STAR_REACH = 196
-STAR_R = 50
-LIFT_START = 0.9    # s: her arm appears, the star in her hand
-LIFT_END = 2.5      # s: the arm is at LIFT_ANGLE and lets go of the star
-LIFT_ANGLE = -144   # degrees, the same sense as the waving arm (up and to her right)
-LIFT_TOTAL = 3.6    # s: the arm is down and gone again
-
-# Turning the crank of a music box: the arm swings between these angles, there and back in 2 s.
-CRANK_ANGLES = (-58, -98)
+def skates() -> str:
+    """Silver blades under both boots."""
+    out = []
+    for x0, x1 in ((542, 659), (724, 841)):
+        out.append(f'<path d="M{x0 + 22} 950v16M{x1 - 26} 950v16" stroke="{C["silver"]}" stroke-width="12"/>'
+                   f'<path d="M{x0 - 6} 962Q{x0 - 16} 976 {x0 + 4} 976H{x1 + 8}Q{x1 + 24} 974 {x1 + 22} 956Q{x1 + 14} 964 {x1 + 4} 964Z" fill="{C["silver_hi"]}"/>')
+    return f'<g class="skates">{"".join(out)}</g>'
 
 
-def star_at(angle: float) -> tuple[float, float]:
-    """Centre of the star in her hand, in master pixels, when her arm is at `angle` degrees."""
-    a = math.radians(angle)
-    sx, sy = SHOULDER_R
-    return (sx - STAR_REACH * math.sin(a), sy + STAR_REACH * math.cos(a))
-
-
-def held_star(T: dict) -> str:
-    from .paper import folded_star
-    sx, sy = SHOULDER_R
-    return folded_star(sx, sy + STAR_REACH, STAR_R, T["gold"], T["gold_deep"])
-
-
-def _keys(name: str, total: float, frames) -> str:
-    """@keyframes from (seconds, css) pairs, the seconds turned into percentages of `total`."""
-    stops = "".join(f"{f(t / total * 100, 2)}%{{{css}}}" for t, css in frames)
-    return f"@keyframes {name}{{{stops}}}"
-
-
-def lift_css() -> str:
-    """The star lift plays once, then holds its last frame: arm gone, star on the tree."""
-    rot_ = lambda deg: f"transform:rotate({deg}deg)"
-    T_ = LIFT_TOTAL
-    return (f".lift-show{{opacity:0;animation:liftshow {T_}s linear both}}"
-            + _keys("liftshow", T_, [(0, "opacity:0"), (LIFT_START - 0.01, "opacity:0"), (LIFT_START + 0.1, "opacity:1"),
-                                      (3.3, "opacity:1"), (3.45, "opacity:0"), (T_, "opacity:0")])
-            + f".lift{{animation:lift {T_}s ease-in-out both}}"
-            + _keys("lift", T_, [(0, rot_(0)), (1.0, rot_(0)), (1.18, rot_(14)), (2.08, rot_(LIFT_ANGLE - 9)),
-                                 (2.3, rot_(LIFT_ANGLE)), (LIFT_END, rot_(LIFT_ANGLE)), (2.66, rot_(LIFT_ANGLE + 18)),
-                                 (3.3, rot_(0)), (T_, rot_(0))])
-            + f".lift-star{{animation:liftstar {T_}s linear both}}"
-            + _keys("liftstar", T_, [(0, "opacity:1"), (LIFT_END, "opacity:1"), (LIFT_END + 0.01, "opacity:0"),
-                                     (T_, "opacity:0")]))
-
-
-CRANK_CSS = (f".crank{{animation:crank 1s ease-in-out infinite alternate}}"
-             f"@keyframes crank{{from{{transform:rotate({CRANK_ANGLES[0]}deg)}}to{{transform:rotate({CRANK_ANGLES[1]}deg)}}}}")
+# Both arms out to the sides for balance; the picture she is in may give them more to do.
+SKATE_CSS = """
+.arm-r{transform:rotate(-96deg);animation:gbalr 1.7s ease-in-out infinite alternate}
+.arm-l{transform:rotate(92deg);animation:gball 1.7s ease-in-out infinite alternate}
+@keyframes gbalr{from{transform:rotate(-88deg)}to{transform:rotate(-108deg)}}
+@keyframes gball{from{transform:rotate(104deg)}to{transform:rotate(84deg)}}
+"""
 
 
 def _star(cx, cy, r, fill):
@@ -433,16 +379,17 @@ GRACE_CSS = """
 """
 
 
-HATS = {"witch": witch_hat, "santa": santa_hat}
-ARMS = ("wave", "star", "crank")
+HATS = {"witch": witch_hat, "beanie": beanie}
+ARMS = ("wave", "skate")
 
 
-def grace(doc: Doc, T: dict, hat: str | bool | None = "witch", arm: str | None = "wave", cubes: bool = True) -> str:
+def grace(doc: Doc, T: dict, hat: str | bool | None = "witch", arm: str | None = "wave", cubes: bool = True,
+          skates: bool = False) -> str:
     """Grace in master-render pixels, animated. Place her with a transform.
 
-    hat: "witch", "santa" or None (True and False mean "witch" and None).
-    arm: "wave" (waves every 10 s), "star" (lifts a star once, see LIFT_*), "crank" (turns a
-    crank, a 2 s loop) or None."""
+    hat: "witch", "beanie" or None (True and False mean "witch" and None).
+    arm: "wave" (waves every 10 s), "skate" (both arms out to the sides) or None.
+    skates: blades under her boots; she then stands on y = SKATE_SOLE."""
     hat = {True: "witch", False: None}.get(hat, hat) if isinstance(hat, bool) else hat
     if hat is not None and hat not in HATS:
         raise ValueError(f"Grace has no {hat!r} hat; she has {', '.join(HATS)} or none")
@@ -450,9 +397,10 @@ def grace(doc: Doc, T: dict, hat: str | bool | None = "witch", arm: str | None =
         raise ValueError(f"Grace's arm can't {arm!r}; it can {', '.join(ARMS)} or stay down")
     doc.once("grace", GRACE_CSS)
     doc.define('<clipPath id="gface"><rect x="482" y="335" width="420" height="380" rx="16"/></clipPath>')
-    shadow = _pivot(690, 958, "g-shadow", f'<ellipse cx="690" cy="958" rx="250" ry="26" fill="#000" opacity=".28"/>')
+    sole = SKATE_SOLE + 4 if skates else 958
+    shadow = _pivot(690, sole, "g-shadow", f'<ellipse cx="690" cy="{sole}" rx="250" ry="26" fill="#000" opacity=".28"/>')
     body_group = (
-        _pivot(*TAIL_BASE, "tail", tail(doc)) + scarf_tail() + legs() + body() + scarf()
+        _pivot(*TAIL_BASE, "tail", tail(doc)) + scarf_tail() + (_skates() if skates else "") + legs() + body() + scarf()
     )
     head = (head_back() + _pivot(*AHOGE_BASE, "ahoge", ahoge()) + bow() + head_front()
             + cheeks() + eyes() + head_top() + clip())
@@ -461,17 +409,15 @@ def grace(doc: Doc, T: dict, hat: str | bool | None = "witch", arm: str | None =
     hand = ""
     if arm == "wave":
         hand = f'<g class="arm-show">{_pivot(*SHOULDER_R, "wave", arm_())}</g>'
-    elif arm == "star":
-        doc.once("lift", lift_css())
-        holding = arm_() + f'<g class="lift-star">{held_star(T)}</g>'
-        hand = f'<g class="lift-show">{_pivot(*SHOULDER_R, "lift", holding)}</g>'
-    elif arm == "crank":
-        doc.once("crank", CRANK_CSS)
-        hand = _pivot(*SHOULDER_R, "crank", arm_())
+    elif arm == "skate":
+        doc.once("skate", SKATE_CSS)
+        mirrored = f'<g transform="translate({2 * 691} 0) scale(-1 1)">{arm_()}</g>'
+        hand = _pivot(*SHOULDER_L, "arm-l", mirrored) + _pivot(*SHOULDER_R, "arm-r", arm_())
     floating = f'<g class="burst">{_cubes(doc)}</g>' if cubes else ""
     return (shadow + '<g class="g-hop"><g class="g-bob">'
             + body_group + head + hand + floating + "</g></g>")
 
 
 arm_ = arm
+_skates = skates
 _cubes = cubes

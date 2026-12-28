@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from fontTools.pens.basePen import BasePen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
@@ -16,6 +17,30 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from .svg import Doc, f
 
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
+
+
+class _FlatPen(BasePen):
+    """Records a glyph's outlines as straight-sided polygons, curves cut into short steps."""
+
+    STEPS = 10
+
+    def __init__(self, glyphset):
+        super().__init__(glyphset)
+        self.contours: list[list[tuple[float, float]]] = []
+
+    def _moveTo(self, p):
+        self.contours.append([p])
+
+    def _lineTo(self, p):
+        self.contours[-1].append(p)
+
+    def _curveToOne(self, b, c, e):
+        a = self._getCurrentPoint()
+        for k in range(1, self.STEPS + 1):
+            t = k / self.STEPS
+            u = 1 - t
+            self.contours[-1].append(tuple(u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * e[i]
+                                           for i in (0, 1)))
 
 
 class Face:
@@ -36,6 +61,7 @@ class Face:
         self._classes: list = []
         self._read_kerning()
         self._paths: dict[str, str] = {}
+        self._contours: dict[str, list] = {}
 
     # ----- metrics ------------------------------------------------------------
     def glyph(self, ch: str) -> str:
@@ -99,6 +125,14 @@ class Face:
             self.glyphset[g].draw(pen)
             self._paths[g] = pen.getCommands()
         return self._paths[g]
+
+    def contours(self, g: str) -> list[list[tuple[float, float]]]:
+        """The glyph's outlines as polygons, in font units with y up."""
+        if g not in self._contours:
+            pen = _FlatPen(self.glyphset)
+            self.glyphset[g].draw(pen)
+            self._contours[g] = pen.contours
+        return self._contours[g]
 
     # ----- drawing ------------------------------------------------------------
     def ref(self, doc: Doc, g: str) -> str:

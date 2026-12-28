@@ -43,6 +43,21 @@ def check_page(name: str, theme: str, switch: str, counter: bool) -> list[str]:
     return problems
 
 
+def filters_in_animation(svg: str) -> list[str]:
+    """Ids of the filters in an animated SVG. A browser redraws an animated SVG image on every
+    frame, filters and all, and blurs and noise make each frame many times slower to draw."""
+    if "@keyframes" not in svg:
+        return []
+    return re.findall(r'<filter\b[^>]*\bid="([^"]+)"', svg)
+
+
+def outside_references(svg: str) -> list[str]:
+    """What an SVG refers to outside itself. GitHub shows it as an image, which can't load other
+    files; ids in the same file and PNGs written into the file are fine."""
+    refs = re.findall(r'\b(?:href|src)="([^"]*)"', svg) + re.findall(r"url\(\s*['\"]?([^'\")]*)", svg)
+    return [r for r in refs if not r.startswith(("#", "data:image/png;base64,"))]
+
+
 def check_svgs() -> list[str]:
     svgs = sorted((ROOT / "assets" / "art").rglob("*.svg"))
     if not svgs:
@@ -60,8 +75,8 @@ def check_svgs() -> list[str]:
             problems.append(f"{rel}: no <title>")
         if "@keyframes" in s and "prefers-reduced-motion" not in s:
             problems.append(f"{rel}: animated but ignores prefers-reduced-motion")
-        outside = [u for u in re.findall(r'(?:href|src)="([^"]*)"', s) if not u.startswith("#")]
-        if outside or re.search(r"url\((?!#)", s):
+        outside = outside_references(s)
+        if outside:
             problems.append(f"{rel}: refers to something outside the file {outside[:2]}")
     return problems
 

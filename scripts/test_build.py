@@ -95,12 +95,25 @@ def test_cut_edge_is_rough_but_repeatable() -> None:
     check("cut edge: is not a straight line", max(off) > 0)
 
 
-def test_paper_shadow_is_defined_once() -> None:
+def test_cast_shadow_falls_below_in_ink() -> None:
     from art import paper
-    d = Doc(10, 10, "t")
-    first, second = paper.shadow(d, 1), paper.shadow(d, 1)
-    check("paper shadow: one id for the same depth", first == second)
-    check("paper shadow: one filter in the file", sum(x.count("<filter") for x in d.defs) == 1)
+    out = paper.cast("M0 0H10V10Z", depth=2)
+    offsets = [(float(a), float(b)) for a, b in re.findall(r"translate\(([-\d.]+) ([-\d.]+)\)", out)]
+    check("cast shadow: soft, in several steps", len(offsets) >= 2)
+    check("cast shadow: falls down, each step further",
+          all(dy > 0 for _, dy in offsets) and offsets == sorted(offsets, key=lambda o: o[1]))
+    check("cast shadow: drawn in shadow ink", paper.INK in out)
+    check("cast shadow: uses no filter", "filter" not in out)
+
+
+def test_grain_is_a_pattern_not_a_filter() -> None:
+    from art import paper
+    d = Doc(100, 100, "t")
+    paper.grain(d, 100, 100)
+    paper.grain(d, 100, 100)
+    defs = "".join(d.defs)
+    check("grain: one shared pattern", defs.count("<pattern") == 1)
+    check("grain: uses no filter", "<filter" not in defs)
 
 
 def test_star_has_ten_corners() -> None:
@@ -127,7 +140,7 @@ def test_folded_star_has_light_and_dark_facets() -> None:
     check("folded star: five dark facets", bool(dark) and dark.group(1).count("M") == 5)
 
 
-# ----- Grace's Christmas poses ----------------------------------------------------------
+# ----- winter: snow on letters, the skating path, Grace on skates ----------------------------
 
 
 def raises_value_error(call) -> bool:
@@ -138,39 +151,156 @@ def raises_value_error(call) -> bool:
     return False
 
 
-def test_grace_wears_a_santa_hat() -> None:
-    from art.grace import grace
-    from art.theme import CHRISTMAS as T
-    santa = grace(Doc(10, 10, "t"), T, hat="santa", arm=None, cubes=False)
-    bare = grace(Doc(10, 10, "t"), T, hat=None, arm=None, cubes=False)
-    check("santa hat: red with white fur", T["berry"] in santa and T["snow"] in santa)
-    check("santa hat: wobbles like a hat", 'class="hat"' in santa)
-    check("no hat: draws no hat", 'class="hat"' not in bare and T["snow"] not in bare)
+def path_points(d: str) -> list[tuple[float, float]]:
+    """Every coordinate pair in a path that uses only absolute M, L, C and Z."""
+    nums = [float(v) for v in re.findall(r"-?\d*\.?\d+", d)]
+    return list(zip(nums[::2], nums[1::2]))
 
 
-def test_grace_lifts_the_star_once() -> None:
+def distance_to_line(x: float, y: float, points) -> float:
+    """How far (x, y) is from the nearest bit of the line through `points`."""
+    best = float("inf")
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        vx, vy = bx - ax, by - ay
+        u = max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / ((vx * vx + vy * vy) or 1.0)))
+        best = min(best, ((x - ax - u * vx) ** 2 + (y - ay - u * vy) ** 2) ** 0.5)
+    return best
+
+
+def test_grain_is_a_small_png_tile() -> None:
+    import base64
+    from art import paper
+    d = Doc(100, 100, "t")
+    paper.grain(d, 100, 100)
+    m = re.search(r'href="data:image/png;base64,([^"]+)"', "".join(d.defs))
+    data = base64.b64decode(m.group(1)) if m else b""
+    check("grain: a real PNG", data.startswith(b"\x89PNG\r\n\x1a\n") and data.endswith(b"IEND\xaeB`\x82"))
+    check("grain: under 9 KB", 0 < len(data) < 9000)
+
+
+def test_check_allows_only_inline_pngs() -> None:
+    import check as checker
+    svg = lambda ref: f'<svg><image href="{ref}"/></svg>'
+    check("outside refs: an inline PNG is fine", checker.outside_references(svg("data:image/png;base64,AAAA")) == [])
+    check("outside refs: ids in the file are fine", checker.outside_references('<svg><use href="#a"/><g fill="url(#b)"/></svg>') == [])
+    check("outside refs: a web image is not", checker.outside_references(svg("https://x.test/a.png")) == ["https://x.test/a.png"])
+    check("outside refs: an inline SVG or script is not",
+          len(checker.outside_references(svg("data:image/svg+xml,x"))) == 1 and len(checker.outside_references(svg("javascript:x"))) == 1)
+    check("outside refs: css urls count too", checker.outside_references('<svg><g style="fill:url(https://x.test/f)"/></svg>') != [])
+
+
+def test_layer_casts_its_shadow_upwards() -> None:
+    from art import paper
+    edge = [(0.0, 40.0), (50.0, 30.0), (100.0, 40.0)]
+    out = paper.layer(edge, 100, 80, "#abcdef", depth=2)
+    strokes = re.findall(r'<path d="([^"]*)"[^>]*stroke="' + paper.INK, out)
+    check("layer: the shadow follows only the top edge", bool(strokes) and all(not s.endswith("Z") for s in strokes))
+    lifts = [float(v) for v in re.findall(r'translate\(0 (-?[\d.]+)\)" stroke="' + paper.INK, out)]
+    check("layer: the shadow falls on the sheet behind, above the edge", bool(lifts) and all(v < 0 for v in lifts))
+    fill = re.search(r'<path d="([^"]*)" fill="#abcdef"', out)
+    check("layer: the sheet reaches the bottom", bool(fill) and max(y for _, y in path_points(fill.group(1))) >= 80)
+
+
+def test_snow_sits_on_the_letters() -> None:
+    from art import snowcap
+    from art.typeset import display
+    face = display()
+    top = snowcap.skyline(face, "h", 100)
+    ys = [y for _, y in top]
+    check("skyline: the h's stem is higher than its shoulder", min(ys) < -60 and max(ys) > -60)
+    caps = snowcap.caps(face, "Smit", 10, 200, 100, random.Random(1))
+    check("snow caps: every letter gets some", [bool(c) for c in caps] == [True] * 4)
+    for letter, cap in zip("Smit", caps):
+        pts_ = path_points("".join(cap))
+        check(f"snow caps: on top of the {letter}, not below the baseline", max(y for _, y in pts_) < 200)
+    check("snow caps: a space gets none", snowcap.caps(face, "a b", 0, 0, 100, random.Random(1))[1] == [])
+    again = snowcap.caps(face, "Smit", 10, 200, 100, random.Random(1))
+    check("snow caps: the same seed gives the same snow", again == caps)
+
+
+def test_skate_path_keeps_time_with_its_line() -> None:
+    from art import skating
+    run = skating.hello(100, 480, 900)
+    times = [k.t for k in run.steps]
+    drawn = [k.drawn for k in run.steps]
+    check("skating: time only moves forward", times == sorted(times) and times[0] == 0 and abs(times[-1] - 1) < 1e-9)
+    check("skating: the line only grows", drawn == sorted(drawn) and drawn[0] == 0 and abs(drawn[-1] - run.length) < 0.5)
+    check("skating: she is always on the line", max(distance_to_line(k.x, k.y, run.points) for k in run.steps) < 0.5)
+    xs, ys = [x for x, _ in run.points], [y for _, y in run.points]
+    check("skating: the word fills the width asked for", abs(min(xs) - 100) < 2 and abs(max(xs) - 1000) < 2)
+    check("skating: the word lies flat on the ice", (max(ys) - min(ys)) < 0.2 * (max(xs) - min(xs)))
+
+
+def test_grace_skates() -> None:
     from art.grace import grace
-    from art.theme import CHRISTMAS as T
+    from art.theme import WINTER as T
     d = Doc(10, 10, "t")
-    out = grace(d, T, hat="santa", arm="star", cubes=False)
-    rules = re.findall(r"\.lift[\w-]*\{([^}]*)\}", "".join(d.css))
-    check("star lift: Grace has a lifting arm", 'class="lift' in out)
-    check("star lift: plays once and holds its end", bool(rules) and all("both" in r and "infinite" not in r for r in rules))
-    check("star lift: no floating cubes", "cube" not in out)
-
-
-def test_grace_refuses_unknown_poses() -> None:
-    from art.grace import grace
-    from art.theme import CHRISTMAS as T
-    check("grace: refuses an unknown arm", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, arm="juggle")))
+    out = grace(d, T, hat="beanie", arm="skate", cubes=False, skates=True)
+    bare = grace(Doc(10, 10, "t"), T, hat=None, arm=None, cubes=False)
+    check("grace: a mustard beanie with a pompom", T["mustard"] in out and T["mustard"] not in bare and 'class="hat"' in out)
+    check("grace: both arms are out", 'class="arm-r"' in out and 'class="arm-l"' in out)
+    check("grace: skates only when asked", 'class="skates"' in out and 'class="skates"' not in bare)
+    check("grace: refuses an unknown arm", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, hat=None, arm="juggle")))
     check("grace: refuses an unknown hat", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, hat="crown")))
 
 
-def test_star_rises_above_her_shoulder() -> None:
-    from art.grace import LIFT_ANGLE, LIFT_END, LIFT_START, SHOULDER_R, star_at
-    check("star lift: at rest the star hangs below her shoulder", star_at(0)[1] > SHOULDER_R[1])
-    check("star lift: the star ends well above her shoulder", star_at(LIFT_ANGLE)[1] < SHOULDER_R[1] - 100)
-    check("star lift: starts before it ends", 0 < LIFT_START < LIFT_END)
+# ----- the banner ------------------------------------------------------------------------
+
+_hero_cache: list[str] = []
+
+
+def hero_svg() -> str:
+    if not _hero_cache:
+        from art.banner import hero
+        from art.theme import WINTER
+        _hero_cache.append(hero(WINTER))
+    return _hero_cache[0]
+
+
+def has_class(svg: str, name: str) -> int:
+    return len(re.findall(rf'class="(?:[^"]* )?{name}(?: [^"]*)?"', svg))
+
+
+def rules_outside_keyframes(svg: str) -> str:
+    css = "".join(re.findall(r"<style>(.*?)</style>", svg, re.S))
+    return re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
+
+
+def group_opacity(svg: str) -> list[str]:
+    """Groups with an opacity of their own, which are slow to draw in an animated image."""
+    return re.findall(r'<g\b[^>]*\sopacity="[^"]*"[^>]*>', svg)
+
+
+def test_hero_tells_the_skating_story() -> None:
+    svg = hero_svg()
+    for name in ("skater", "groove", "resurfacer", "arm-r", "arm-l", "plop"):
+        check(f"hero: has {name}", has_class(svg, name) > 0)
+    check("hero: titled with Smit's name", '<title id="title">Smit Kohale' in svg)
+    check("hero: no opacity on groups", group_opacity(svg) == [])
+
+
+def test_hero_rests_on_the_finished_scene() -> None:
+    svg = hero_svg()
+    rules = rules_outside_keyframes(svg)
+    groove = re.findall(r"\.groove(?![\w-])[^{]*\{([^}]*)\}", rules)
+    check("hero: with motion off the whole word is on the ice", bool(groove) and all("dashoffset:0" in b for b in groove))
+    last = lambda name: (re.findall(rf"\.{name}(?![\w-])[^{{]*\{{([^}}]*)\}}", rules) or [""])[-1]
+    check("hero: Grace's hop, eyes and arms follow the story, not her everyday loop",
+          all("20s" in last(name) for name in ("g-hop", "eyes-happy", "eyes-open", "arm-r", "arm-l")))
+    skater = re.findall(r"\.skater(?![\w-])[^{]*\{([^}]*)\}", rules)
+    check("hero: with motion off Grace stands at the end of the word", bool(skater) and "transform:translate(" in skater[0])
+    check("hero: with motion off no snow cap is hidden", "opacity:0" not in "".join(re.findall(r"\.plop[^{]*\{([^}]*)\}", rules)))
+
+
+def test_animated_art_has_no_filters() -> None:
+    import check as checker
+    moving = '<svg><style>@keyframes a{}</style><defs><filter id="f"/></defs></svg>'
+    still = '<svg><defs><filter id="f"/></defs></svg>'
+    plain = '<svg><style>@keyframes a{}</style></svg>'
+    check("filter check: flags a filter in an animated image", checker.filters_in_animation(moving) == ["f"])
+    check("filter check: allows a filter in a still image", checker.filters_in_animation(still) == [])
+    check("filter check: allows animation without filters", checker.filters_in_animation(plain) == [])
+    check("hero: no filters", checker.filters_in_animation(hero_svg()) == [])
 
 
 if __name__ == "__main__":

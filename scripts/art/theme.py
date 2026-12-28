@@ -100,49 +100,52 @@ AERO = {
     "on_dark": {"accent": "#6cc8ff", "accent2": "#8fe35a", "line": "#1f4f7a", "ink": "#e8f6ff"},
 }
 
-CHRISTMAS = {
-    "name": "christmas",
-    "label": "Christmas",
-    # night sky, and the ink every paper layer's shadow is made of
-    "night": "#152044",
-    "night_deep": "#0e1733",
-    "ink_shadow": "#0a1024",
+WINTER = {
+    "name": "winter",
+    # the night sky in cut layers, from the top of the picture down to the horizon
+    "sky": ["#0f1938", "#142347", "#1a305c", "#234072"],
+    "star": "#eaf3ff",
+    # northern lights: the bright hem of the curtain, its middle, its top
+    "aurora": ["#a8f7d2", "#3fdcb4", "#7a6ce0"],
+    # folded-paper mountains: (lit side, shaded side, snow in light, snow in shade)
+    "peaks_far": ("#3a5a8f", "#2c4778", "#9db8dc", "#6d8bb8"),
+    "peaks_near": ("#30507f", "#223c66", "#dbe9f8", "#94b1d6"),
     # snow, near to far
-    "snow": "#f6f2ea",
-    "snow_cool": "#e6ecf4",
-    "snow_mid": "#c3d0e3",
-    "snow_far": "#8fa5c6",
-    # greenery, berries and gold
-    "pine": "#1f4d3a",
-    "pine_light": "#2f6b4f",
-    "berry": "#c8323a",
-    "berry_light": "#e2483d",
-    "berry_deep": "#8f1f2a",
-    "gold": "#f2c14e",
-    "gold_deep": "#c99526",
-    # card paper, kraft labels and twine
-    "paper": "#f7efe2",
-    "paper_edge": "#e3d5bf",
-    "kraft": "#e9dcc6",
-    "kraft_deep": "#c9b18c",
-    "twine": "#a8553a",
-    # text on paper
-    "ink": "#1d2a44",
-    "ink_soft": "#3a4560",
-    "muted": "#6b7386",
-    # text on the night sky
-    "cream": "#f6efe2",
-    "cream_soft": "#c9d3e6",
-    # the cottage and the tree trunks
-    "wood": "#7a2f3a",
-    "bark": "#4a2f22",
-    "window": "#f2c14e",
-    "bulbs": ["#e2483d", "#f2c14e", "#3fa66b", "#5ab0e0"],
-    # one paper band per project, also the toolkit's group colours
-    "bands": {"red": "#c8323a", "green": "#2f6b4f", "gold": "#d9a23a", "blue": "#3a6ea5"},
-    # things drawn straight on the page (headings) need a version for each GitHub theme
-    "on_dark": {"shadow": "#000000", "shadow_alpha": 0.55, "snow": "#c9d3e6"},
-    "on_light": {"shadow": "#1d2a44", "shadow_alpha": 0.22, "snow": "#9fb0c8"},
+    "snow": "#f7fafe",
+    "snow_cool": "#dfeaf6",
+    "snow_mid": "#b9cfe6",
+    "snow_far": "#86a5cb",
+    # the frozen lake
+    "ice": "#4a83ab",
+    "ice_light": "#6ea7c9",
+    "ice_deep": "#336890",
+    "groove": "#f7fcff",
+    # spruces, near and far
+    "pine": "#0f3b45",
+    "pine_light": "#1a5560",
+    "bark": "#3d2a2c",
+    # the few warm things: windows, Grace's mustard hat, wood
+    "amber": "#ffc86b",
+    "amber_deep": "#f09a3e",
+    "mustard": "#e9a93b",
+    "mustard_deep": "#c07f22",
+    "wood": "#7d4a3c",
+    "wood_deep": "#57312c",
+    # red is kept for things that are wrong: a duplicate, a fake, a lost rule
+    "red": "#e2504a",
+    "red_deep": "#a8323a",
+    # teal is Grace's own colour, and means "checked"
+    "teal": "#26b2b4",
+    "teal_deep": "#0f8f90",
+    # letters cut from ice
+    "ice_letter": "#bfe4f3",
+    "ice_letter_side": "#3d8fb0",
+    # text on snow and on the night sky
+    "ink": "#15233f",
+    "ink_soft": "#3c4e6d",
+    "muted": "#5a6c8b",
+    "cream": "#f3f8ff",
+    "cream_soft": "#c6d6ec",
 }
 
 THEMES = {"halloween": HALLOWEEN, "aero": AERO}
