@@ -177,8 +177,8 @@ def smoke(d: Doc, x: float, y: float, r: float, color: str, rise: float = 58.0, 
                    for k in range(4))
 
 
-def cabin(d: Doc, T: dict, x: float, base: float, w: float = 84.0) -> str:
-    """A log cabin with two lit windows, thick snow on its roof and a smoking chimney."""
+def cabin(d: Doc, T: dict, x: float, base: float, w: float = 84.0, rise: float = 58.0) -> str:
+    """A log cabin with two lit windows, thick snow on its roof and a chimney whose smoke climbs by `rise`."""
     wall, x0 = w * 0.42, x - w / 2
     top = base - wall
     peak_y, eave = top - w * 0.3, w * 0.11
@@ -193,7 +193,7 @@ def cabin(d: Doc, T: dict, x: float, base: float, w: float = 84.0) -> str:
             (x, peak_y + w * 0.05), (x0 - eave * 0.2, top - w * 0.03)]
     outline = poly_d([(x0, base), (x0, top), (x0 - eave, top), (x, peak_y - 4), (x0 + w + eave, top), (x0 + w, top), (x0 + w, base)])
     door_w = w * 0.17
-    return (smoke(d, chim_x + w * 0.045, chim_y - w * 0.07, w * 0.055, T["snow_mid"])
+    return (smoke(d, chim_x + w * 0.045, chim_y - w * 0.07, w * 0.055, T["snow_mid"], rise)
             + paper.cast(outline, 1)
             + f'<rect x="{f(chim_x)}" y="{f(chim_y - w * 0.04)}" width="{f(w * 0.09)}" height="{f(w * 0.2)}" fill="{T["wood_deep"]}"/>'
             + f'<rect x="{f(chim_x - 2)}" y="{f(chim_y - w * 0.075)}" width="{f(w * 0.09 + 4)}" height="{f(w * 0.05)}" rx="2" fill="{T["snow"]}"/>'

@@ -67,12 +67,13 @@ TOOLKIT = [
     ("Build & ship", ["FastAPI", "Streamlit", "TypeScript", "React", "Node.js", "Rust", "pytest", "Docker", "GitHub Actions"]),
 ]
 
+# title, and the small scene that stands beside it (scripts/art/headings.py)
 HEADINGS = {
-    "about": ("About me", "bat"),
-    "experience": ("Experience", "pumpkin"),
-    "work": ("Featured work", "bat"),
-    "toolkit": ("Toolkit", "pumpkin"),
-    "certs": ("Certifications", "bat"),
+    "about": ("About me", "cabin"),
+    "experience": ("Experience", "climb"),
+    "work": ("Featured work", "globe"),
+    "toolkit": ("Toolkit", "cable car"),
+    "certs": ("Certifications", "podium"),
 }
 
 CHIPS = {

@@ -16,6 +16,7 @@ from .grace import grace
 from .paper import height_at
 from .scenery import cabin, peak, tree_d
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
+from .travel import evenly, facing, leaning
 from .typeset import display, sans
 
 TEXT, TITLE = 24.0, 27.0
@@ -225,44 +226,6 @@ def _woods(T: dict, plan: Layout, rng: random.Random, n: int, y0: float, y1: flo
             f'<path d="{"".join(lit)}" fill="{T["pine_light"]}"/><path d="{"".join(tips)}" fill="{T["snow"]}"/>')
 
 
-def evenly(points, n: int) -> list[tuple[float, float]]:
-    """n + 1 points the same distance apart along a line."""
-    steps = [math.dist(a, b) for a, b in zip(points, points[1:])]
-    whole, out, i, done = sum(steps), [points[0]], 0, 0.0
-    for k in range(1, n):
-        want = whole * k / n
-        while done + steps[i] < want:
-            done += steps[i]
-            i += 1
-        t = (want - done) / steps[i]
-        (ax, ay), (bx, by) = points[i], points[i + 1]
-        out.append((ax + (bx - ax) * t, ay + (by - ay) * t))
-    return out + [points[-1]]
-
-
-def _leaning(points, n: int, size: float) -> list[str]:
-    """A transform for each step of the way down, for someone who faces us: leaning into the turns."""
-    way = evenly(points, n)
-    out = []
-    for k, (x, y) in enumerate(way):
-        (ax, ay), (bx, by) = way[max(0, k - 1)], way[min(n, k + 1)]
-        lean = 13 * (bx - ax) / max(1e-6, math.hypot(bx - ax, by - ay))
-        out.append(f"transform:translate({f(x, 1)}px,{f(y, 1)}px) rotate({f(lean, 1)}deg) scale({f(size, 4)})")
-    return out
-
-
-def _downhill(points, n: int, size: float = 1.0) -> list[str]:
-    """A transform for each step of the way down, for someone seen from the side: facing where it goes."""
-    way = evenly(points, n)
-    out, face = [], 1
-    for k, (x, y) in enumerate(way):
-        ahead = way[min(n, k + 1)][0] - way[max(0, k - 1)][0]
-        if abs(ahead) > 1.5:
-            face = 1 if ahead > 0 else -1
-        out.append(f"transform:translate({f(x, 1)}px,{f(y, 1)}px) scale({f(face * size, 3)},{f(size, 3)})")
-    return out
-
-
 def _skier(T: dict, coat: str, hat: str, scarf: str) -> str:
     """A small skier heading right, skis on (0, 0)."""
     return (f'<path d="M-19 1.5H15Q21 1.5 23 -3" stroke="{T["ink"]}" stroke-width="3" stroke-linecap="round"/>'
@@ -280,7 +243,7 @@ def _skiers(d: Doc, T: dict, plan: Layout, riders) -> str:
     out = []
     for i, (run, seconds, early, coat, hat, scarf, rest) in enumerate(riders):
         n = max(26, round(len(plan.runs[run]) / 3))
-        way = _downhill(plan.runs[run], n)
+        way = facing(plan.runs[run], n)
         gone = way[-1].split(" scale")[0] + " scale(0)"
         d.style(f".ski{i}{{{way[round(rest * n)]};animation:ski{i} {f(seconds)}s linear {f(-early)}s infinite}}"
                 + keyframes(f"ski{i}", 1, [(0.93 * k / n, css) for k, css in enumerate(way)] + [(0.96, gone), (1, gone)]))
@@ -399,7 +362,7 @@ def trail_map(T: dict, groups) -> str:
     here = lambda x, y, size: f"transform:translate({f(x, 1)}px,{f(y, 1)}px) rotate(0deg) scale({f(size, 4)})"
     n = 34
     track = [(652, 168)] + plan.runs[2]
-    way = _leaning(track, n, down)
+    way = leaning(track, n, down)
     t0, t1 = RIDE + 1.0, TRIP - 1.0
     trip = ([(0, here(a[0], a[1] + floor, up)), (RIDE, here(s[0], s[1] + floor, up)), (RIDE + 0.01, here(652, 168, 0)), (t0 - 0.4, here(652, 168, 0))]
             + [(t0 + (t1 - t0) * k / n, css) for k, css in enumerate(way)] + [(TRIP - 0.6, here(*track[-1], 0)), (TRIP, here(*track[-1], 0))])
@@ -433,7 +396,7 @@ def trail_map_phone(T: dict, groups) -> str:
     d.add(_backdrop(d, T, w, h, rng, (320, 26), fields))
     whole = [p for run in plan.runs for p in run]
     n = 60
-    way = _leaning(whole, n, 0.08)
+    way = leaning(whole, n, 0.08)
     gone = way[-1].split(" scale")[0] + " scale(0)"
     d.style(f".rider{{{way[2]};animation:rider {f(TRIP)}s linear infinite}}"
             + keyframes("rider", 1, [(0.95 * k / n, css) for k, css in enumerate(way)] + [(0.97, gone), (1, gone)]))

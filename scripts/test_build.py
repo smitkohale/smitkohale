@@ -391,6 +391,56 @@ def test_wide_card_has_round_corners() -> None:
 # ----- the toolkit as a trail map ------------------------------------------------------------
 
 
+def contrast(a: str, b: str) -> float:
+    """How well two colours stand apart, from 1 to 21; 4.5 is enough for any text."""
+    def light(c):
+        parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    lo, hi = sorted((light(a), light(b)))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+PAGE = {"dark": ("#0d1117", "#212830"), "light": ("#ffffff",)}      # GitHub's page colours
+
+
+def test_headings_have_a_scene_each_and_read_well() -> None:
+    from art import headings
+    from art.headings import LETTERS, SCENES, heading
+    from art.theme import WINTER
+    from content import HEADINGS
+    scenes = [scene for _, scene in HEADINGS.values()]
+    check("headings: each has a scene of its own", len(set(scenes)) == len(scenes) and set(scenes) <= set(SCENES))
+    for mode, pages in PAGE.items():
+        check(f"headings, {mode}: the words stand out from the page", all(contrast(LETTERS[mode][0], page) >= 4.5 for page in pages))
+        for key, (title, scene) in HEADINGS.items():
+            svg = heading(WINTER, title, mode, scene)
+            check(f"heading {key}, {mode}: says its title", re.search(rf"<title[^>]*>{title}</title>", svg) is not None)
+            check(f"heading {key}, {mode}: its scene moves", rules_outside_keyframes(svg).count("infinite") >= 2)
+            check(f"heading {key}, {mode}: cheap to draw", group_opacity(svg) == [] and "<filter" not in svg)
+            check(f"heading {key}, {mode}: no fights", overridden(svg) == [])
+        coat = headings._palette(WINTER, mode)["coat"]
+        check(f"headings, {mode}: the penguins don't vanish into the page", all(contrast(coat, page) >= 2.4 for page in pages))
+    check("headings: refuse a title that runs into the scene",
+          raises_value_error(lambda: heading(WINTER, "A title much too long for this", "dark", scenes[0])))
+    check("headings: refuse an unknown scene", raises_value_error(lambda: heading(WINTER, "About me", "dark", "volcano")))
+
+
+def test_globe_shows_one_project_at_a_time() -> None:
+    """With motion off only the first of the little models may stand in the snow globe."""
+    from art.headings import heading
+    from art.theme import WINTER
+    from content import ALSO_BUILT, HEADINGS, PROJECTS
+    title, scene = HEADINGS["work"]
+    svg = heading(WINTER, title, "dark", scene)
+    rules = rules_outside_keyframes(svg)
+    minis = sorted(set(re.findall(r'class="mini (mini\d+)"', svg)))
+    check("globe: a model for every project", len(minis) == len(PROJECTS) + 1 and ALSO_BUILT is not None)
+    check("globe: models are away at rest", re.search(r"\.mini\{[^}]*transform:scale\(0\)", rules) is not None)
+    check("globe: except the first", re.search(r"\.mini0\{[^}]*transform:scale\(1\)", rules) is not None
+          and not re.search(r"\.mini[1-9]\{[^}]*transform:scale\(1\)", rules))
+
+
 def test_grace_sits_in_a_bucket_when_motion_is_off():
     from art.theme import WINTER
     from art.trail_map import trail_map

@@ -9,6 +9,7 @@ from . import paper, skating
 from .fit import fit
 from .grace import SKATE_SOLE, grace
 from .paper import height_at
+from .penguin import penguin
 from .scenery import aurora, cabin, cracks, peak, rounded, scatter, sliver_d, stars, treeline, twigs
 from .snowcap import snow_letters
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
@@ -139,19 +140,6 @@ def _skater(d: Doc, T: dict, run: skating.Run) -> str:
             f'<g class="lean"><g transform="scale({G}) translate(-690 {-SKATE_SOLE})">{body}</g></g><g class="chips">{chips}</g></g>')
 
 
-def _penguin(T: dict) -> str:
-    """The driver, facing left, sitting on (0, 0)."""
-    coat, belly = "#1b2433", T["snow"]
-    return (f'<path d="M-13 0C-17 -16 -14 -33 0 -40C14 -36 17 -16 13 0Z" fill="{coat}"/>'
-            f'<path d="M-13 -1C-16 -14 -13 -24 -4 -26C4 -22 5 -8 2 0Z" fill="{belly}"/>'
-            f'<path d="M-12 -31C-10 -25 -4 -25 -2 -30C-3 -35 -9 -36 -12 -31Z" fill="{belly}"/>'
-            f'<circle cx="-6.5" cy="-31" r="1.7" fill="{coat}"/>'
-            f'<path d="M-11 -29.5L-20 -27L-10.5 -25.5Z" fill="{T["amber_deep"]}"/>'
-            f'<path d="M-13 -23Q0 -17 13 -22L12.5 -17.5Q0 -13 -12.5 -18.5Z" fill="{T["teal"]}"/>'
-            f'<path class="flutter" d="M11 -21L26 -25L27 -19L12 -17Z" fill="{T["teal_deep"]}"/>'
-            f'<path d="M4 -15C-2 -13 -10 -12 -15 -13C-12 -8 -3 -7 5 -8Z" fill="{coat}"/>')
-
-
 def _resurfacer(d: Doc, T: dict) -> tuple[str, str]:
     """A penguin drives an ice resurfacer from right to left. The clean ice it leaves behind is a
     sheet of the lake's own colour that covers the word. At rest all of it is off the picture.
@@ -188,7 +176,7 @@ def _resurfacer(d: Doc, T: dict) -> tuple[str, str]:
                + f'<circle cx="8" cy="-38" r="5" fill="{T["amber"]}"/>'
                + f'<path d="M130 -46V-92" stroke="{dark}" stroke-width="2"/>'
                + f'<path class="flutter" d="M131 -92L156 -85L131 -77Z" fill="{T["teal"]}"/>'
-               + f'<g transform="translate(108 -54)">{_penguin(T)}</g>')
+               + f'<g transform="translate(108 -54)">{penguin(d, T)}</g>')
     beam = f'<path d="{poly_d([(6, -42), (-120, -20), (-120, 6), (6, -33)])}" fill="{T["amber"]}" fill-opacity=".3"/>'
     move = lambda inner: f'<g class="resurfacer"><g transform="translate({f(x)} {f(y)})">{inner}</g></g>'
     return (move(f'<path d="{clean}" fill="{T["ice"]}"/><path d="{wet}" fill="{T["ice_light"]}" fill-opacity=".8"/>'),
