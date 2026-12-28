@@ -61,10 +61,10 @@ ALSO_BUILT = {
 }
 
 TOOLKIT = [
-    ("Data & analytics", "pumpkin", ["Python", "SQL", "PostgreSQL", "pandas", "SQLAlchemy", "Plotly", "Power BI", "Tableau", "Excel"]),
-    ("Machine learning", "plum_light", ["scikit-learn", "PyTorch", "Hugging Face", "SHAP", "NetworkX"]),
-    ("Geospatial", "#8fbf5a", ["Google Earth Engine", "Sentinel-2", "Leaflet"]),
-    ("Build & ship", "#46c7c8", ["FastAPI", "Streamlit", "TypeScript", "React", "Node.js", "Rust", "pytest", "Docker", "GitHub Actions"]),
+    ("Data & analytics", ["Python", "SQL", "PostgreSQL", "pandas", "SQLAlchemy", "Plotly", "Power BI", "Tableau", "Excel"]),
+    ("Machine learning", ["scikit-learn", "PyTorch", "Hugging Face", "SHAP", "NetworkX"]),
+    ("Geospatial", ["Google Earth Engine", "Sentinel-2", "Leaflet"]),
+    ("Build & ship", ["FastAPI", "Streamlit", "TypeScript", "React", "Node.js", "Rust", "pytest", "Docker", "GitHub Actions"]),
 ]
 
 HEADINGS = {

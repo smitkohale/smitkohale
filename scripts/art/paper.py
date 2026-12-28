@@ -167,7 +167,7 @@ def grain(d: Doc, w: float, h: float, strength: float = 0.5, corner: float = 0.0
     size = 112
     gid = d.shared("grain", lambda gid: (
         f'<pattern id="{gid}" width="{size}" height="{size}" patternUnits="userSpaceOnUse">'
-        f'<image width="{size}" height="{size}" href="data:image/png;base64,{_grain_tile(strength)}"/></pattern>'))
+        f'<image width="{size}" height="{size}" style="image-rendering:pixelated" href="data:image/png;base64,{_grain_tile(strength)}"/></pattern>'))
     r = f' rx="{f(corner)}"' if corner else ""
     return f'<rect width="{f(w)}" height="{f(h)}"{r} fill="url(#{gid})"/>'
 

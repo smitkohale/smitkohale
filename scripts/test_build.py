@@ -388,6 +388,72 @@ def test_wide_card_has_round_corners() -> None:
     check("wide card: the sheet turns its top corner from the very top edge", bool(into) and float(into.group(2)) == 0)
 
 
+# ----- the toolkit as a trail map ------------------------------------------------------------
+
+
+def test_grace_sits_in_a_bucket_when_motion_is_off():
+    from art.theme import WINTER
+    from art.trail_map import trail_map
+    from content import TOOLKIT
+    svg = trail_map(WINTER, TOOLKIT)
+    x = float(re.search(r"\.rider\{transform:translate\(([-\d.]+)px", svg).group(1))
+    buckets = [float(b) for b in re.findall(r'<path d="M0 0V12M[^>]*style="transform:translate\(([-\d.]+)px', svg)]
+    assert len(buckets) == 8, len(buckets)
+    assert min(abs(x - b) for b in buckets) < 1.5, (x, buckets)
+
+
+def test_grain_is_laid_the_cheap_way():
+    """Smooth sampling of the grain took a third of every frame; nearest-point sampling looks the same."""
+    from art import paper
+    from art.svg import Doc
+    d = Doc(200, 200, "t", "d", seed=1)
+    d.add(paper.grain(d, 200, 200))
+    assert re.search(r"<image[^>]*image-rendering:pixelated", d.render())
+
+
+def test_trail_map_has_a_sign_for_every_tool() -> None:
+    from art import trail_map
+    from content import TOOLKIT
+    for name, layout in (("desktop", trail_map.wide_layout), ("phone", trail_map.phone_layout)):
+        plan = layout(TOOLKIT)
+        want = [(g, tool) for g, (_, tools) in enumerate(TOOLKIT) for tool in tools]
+        check(f"trail map, {name}: one sign per tool, on its own run", sorted((s.run, s.text) for s in plan.signs) == sorted(want))
+        boxes = [(s.x, s.y, s.x + s.w, s.y + s.h, s.text) for s in plan.signs + plan.gates]
+        clash = [(a[4], b[4]) for i, a in enumerate(boxes) for b in boxes[i + 1:]
+                 if a[0] < b[2] + 6 and b[0] < a[2] + 6 and a[1] < b[3] + 6 and b[1] < a[3] + 6]
+        check(f"trail map, {name}: no two signs touch {clash}", clash == [])
+        check(f"trail map, {name}: every sign is inside the picture",
+              all(a >= 10 and b >= 0 and c <= plan.w - 10 and e <= plan.h - 40 for a, b, c, e, _ in boxes))
+
+
+def test_trail_map_says_when_it_is_full() -> None:
+    from art import trail_map
+    from content import TOOLKIT
+    name, tools = TOOLKIT[0]
+    crowded = [(name, tools + ["Something else"] * 6)] + TOOLKIT[1:]
+    long = [(name, ["A tool with a name that is far too long"] + tools[1:])] + TOOLKIT[1:]
+    check("trail map: too many tools on one run", raises_value_error(lambda: trail_map.wide_layout(crowded)))
+    check("trail map: a name too long for its sign", raises_value_error(lambda: trail_map.wide_layout(long)))
+    check("trail map: too long for the phone, too", raises_value_error(lambda: trail_map.phone_layout(long)))
+
+
+def test_trail_map_moves_and_rests_well() -> None:
+    from art import trail_map
+    from art.theme import WINTER as T
+    from content import TOOLKIT
+    for name, draw in (("desktop", trail_map.trail_map), ("phone", trail_map.trail_map_phone)):
+        svg = draw(T, TOOLKIT)
+        rules = rules_outside_keyframes(svg)
+        skiers = set(re.findall(r'class="(ski\d+|rider)"', svg))
+        check(f"trail map, {name}: there are skiers", len(skiers) >= 3)
+        check(f"trail map, {name}: with motion off they stand on the map",
+              all(re.search(rf"\.{s}\{{transform:translate\(", rules) for s in skiers))
+        check(f"trail map, {name}: no opacity on groups, no fights, no filters",
+              group_opacity(svg) == [] and overridden(svg) == [] and "<filter" not in svg)
+    check("trail map: Grace's trip is a whole number of buckets long, so she always lands in one",
+          abs(trail_map.TRIP / trail_map.BUCKET_SECONDS - round(trail_map.TRIP / trail_map.BUCKET_SECONDS)) < 1e-9)
+
+
 def test_animated_art_has_no_filters() -> None:
     import check as checker
     moving = '<svg><style>@keyframes a{}</style><defs><filter id="f"/></defs></svg>'

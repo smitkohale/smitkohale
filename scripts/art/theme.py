@@ -137,6 +137,13 @@ WINTER = {
     # teal is Grace's own colour, and means "checked"
     "teal": "#26b2b4",
     "teal_deep": "#0f8f90",
+    # sunrise on the trail map: the sky from the top down, and peaks with the first light on them
+    "dawn": ["#1b2a5c", "#39407f", "#6f5795", "#b9748f", "#f0ab86"],
+    "peaks_dawn": ("#7f6c9c", "#454a84", "#ffdcc6", "#8f94c9"),
+    "sun": "#ffe6bd",
+    "slope": ["#9aaed8", "#adc1e4", "#c0d2ec"],
+    # its four runs, dark enough for white words
+    "runs": ["#0d7c80", "#5b4fc0", "#2b7d55", "#a4621b"],
     # letters cut from ice
     "ice_letter": "#bfe4f3",
     "ice_letter_side": "#3d8fb0",
