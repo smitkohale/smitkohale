@@ -288,15 +288,32 @@ def test_grace_skates() -> None:
 
 # ----- the banner ------------------------------------------------------------------------
 
-_hero_cache: list[str] = []
+_hero_cache: dict[str, str] = {}
 
 
-def hero_svg() -> str:
-    if not _hero_cache:
-        from art.banner import hero
+def hero_svg(phone: bool = False) -> str:
+    name = "hero_phone" if phone else "hero"
+    if name not in _hero_cache:
+        from art import banner
         from art.theme import WINTER
-        _hero_cache.append(hero(WINTER))
-    return _hero_cache[0]
+        _hero_cache[name] = getattr(banner, name)(WINTER)
+    return _hero_cache[name]
+
+
+def test_phone_banner_fits_a_phone() -> None:
+    from art import banner
+    svg, lay = hero_svg(phone=True), banner.PHONE
+    w, h = size_of(svg)
+    px = 358 / w                     # GitHub's column on a phone is about 358 px wide
+    check("phone banner: as wide as the other phone pictures", w == 640)
+    check("phone banner: leaves room for the page under it", h * px <= 450)
+    told = lambda s: re.findall(r"<title[^>]*>(.*?)</title>|<desc>(.*?)</desc>", s)
+    check("phone banner: the same title and description as the wide one", len(told(svg)) == 2 and told(svg) == told(hero_svg()))
+    check("phone banner: every word is at least 13 px tall on a phone", min(lay.roles_at[2], lay.tagline_at[2]) * px >= 13)
+    x, _, wide, _ = lay.word
+    left, right = lay.stand[0] - 380 * banner.G, lay.stand[0] + 545 * banner.G      # as far as she reaches from her feet
+    check("phone banner: Grace stands clear of the word", x + wide < left + 12)
+    check("phone banner: all of Grace is in the picture", right <= w)
 
 
 def has_class(svg: str, name: str) -> int:
@@ -314,24 +331,24 @@ def group_opacity(svg: str) -> list[str]:
 
 
 def test_hero_tells_the_skating_story() -> None:
-    svg = hero_svg()
-    for name in ("skater", "groove", "resurfacer", "arm-r", "arm-l", "plop"):
-        check(f"hero: has {name}", has_class(svg, name) > 0)
-    check("hero: titled with Smit's name", '<title id="title">Smit Kohale' in svg)
-    check("hero: no opacity on groups", group_opacity(svg) == [])
+    for hero, svg in (("hero", hero_svg()), ("phone banner", hero_svg(phone=True))):
+        for name in ("skater", "groove", "resurfacer", "arm-r", "arm-l", "plop"):
+            check(f"{hero}: has {name}", has_class(svg, name) > 0)
+        check(f"{hero}: titled with Smit's name", '<title id="title">Smit Kohale' in svg)
+        check(f"{hero}: no opacity on groups", group_opacity(svg) == [])
 
 
 def test_hero_rests_on_the_finished_scene() -> None:
-    svg = hero_svg()
-    rules = rules_outside_keyframes(svg)
-    groove = re.findall(r"\.groove(?![\w-])[^{]*\{([^}]*)\}", rules)
-    check("hero: with motion off the whole word is on the ice", bool(groove) and all("dashoffset:0" in b for b in groove))
-    last = lambda name: (re.findall(rf"\.{name}(?![\w-])[^{{]*\{{([^}}]*)\}}", rules) or [""])[-1]
-    check("hero: Grace's hop, eyes and arms follow the story, not her everyday loop",
-          all("20s" in last(name) for name in ("g-hop", "eyes-happy", "eyes-open", "arm-r", "arm-l")))
-    skater = re.findall(r"\.skater(?![\w-])[^{]*\{([^}]*)\}", rules)
-    check("hero: with motion off Grace stands at the end of the word", bool(skater) and "transform:translate(" in skater[0])
-    check("hero: with motion off no snow cap is hidden", "opacity:0" not in "".join(re.findall(r"\.plop[^{]*\{([^}]*)\}", rules)))
+    for hero, svg in (("hero", hero_svg()), ("phone banner", hero_svg(phone=True))):
+        rules = rules_outside_keyframes(svg)
+        groove = re.findall(r"\.groove(?![\w-])[^{]*\{([^}]*)\}", rules)
+        check(f"{hero}: with motion off the whole word is on the ice", bool(groove) and all("dashoffset:0" in b for b in groove))
+        last = lambda name: (re.findall(rf"\.{name}(?![\w-])[^{{]*\{{([^}}]*)\}}", rules) or [""])[-1]
+        check(f"{hero}: Grace's hop, eyes and arms follow the story, not her everyday loop",
+              all("20s" in last(name) for name in ("g-hop", "eyes-happy", "eyes-open", "arm-r", "arm-l")))
+        skater = re.findall(r"\.skater(?![\w-])[^{]*\{([^}]*)\}", rules)
+        check(f"{hero}: with motion off Grace stands at the end of the word", bool(skater) and "transform:translate(" in skater[0])
+        check(f"{hero}: with motion off no snow cap is hidden", "opacity:0" not in "".join(re.findall(r"\.plop[^{]*\{([^}]*)\}", rules)))
 
 
 def overridden(svg: str) -> list[str]:
@@ -359,6 +376,7 @@ def test_animations_do_not_fight_attributes() -> None:
     check("overridden: catches an attribute the animation replaces", len(overridden(fight)) == 1 and len(overridden(inline)) == 1)
     check("overridden: leaves the rest alone", overridden(peace) == [])
     check("hero: no animation fights an attribute", overridden(hero_svg()) == [])
+    check("phone banner: no animation fights an attribute", overridden(hero_svg(phone=True)) == [])
     for p in PROJECTS:
         check(f'{p["title"]}: no animation fights an attribute', overridden(cards.project_card(T, p)) == [])
     check("wide card: no animation fights an attribute", overridden(cards.wide_card(T, ALSO_BUILT)) == [])
@@ -382,10 +400,10 @@ def test_no_dark_edge_under_the_words() -> None:
 def test_no_dark_paper_under_the_bottom_corners() -> None:
     """The sky must end above the rounded bottom corners: under light snow it would show there as
     a dark hairline on a white page."""
-    from art import banner, goodnight, trail_map
+    from art import goodnight, trail_map
     from art.theme import WINTER as T
     from content import TOOLKIT
-    for name, svg in (("banner", banner.hero(T)), ("trail map", trail_map.trail_map(T, TOOLKIT)), ("trail map, phone", trail_map.trail_map_phone(T, TOOLKIT)),
+    for name, svg in (("banner", hero_svg()), ("banner, phone", hero_svg(phone=True)), ("trail map", trail_map.trail_map(T, TOOLKIT)), ("trail map, phone", trail_map.trail_map_phone(T, TOOLKIT)),
                       ("goodnight", goodnight.goodnight(T)), ("goodnight, phone", goodnight.goodnight_phone(T))):
         back = re.search(r'<path class="back" d="([^"]*)"', svg)
         h = size_of(svg)[1]
