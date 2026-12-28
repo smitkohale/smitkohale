@@ -36,11 +36,16 @@ def filters_in_animation(svg: str) -> list[str]:
     return re.findall(r'<filter\b[^>]*\bid="([^"]+)"', svg)
 
 
+def shapes_in_each_frame(svg: str) -> int:
+    """How many shapes a browser has to draw. In a picture that moves it does that for every frame."""
+    return len(re.findall(r"<(?:path|use|rect|circle|ellipse)\b", re.sub(r"<defs>.*?</defs>", "", svg, flags=re.S)))
+
+
 def outside_references(svg: str) -> list[str]:
     """What an SVG refers to outside itself. GitHub shows it as an image, which can't load other
-    files; ids in the same file and PNGs written into the file are fine."""
+    files; ids in the same file and bitmaps written into the file are fine."""
     refs = re.findall(r'\b(?:href|src)="([^"]*)"', svg) + re.findall(r"url\(\s*['\"]?([^'\")]*)", svg)
-    return [r for r in refs if not r.startswith(("#", "data:image/png;base64,"))]
+    return [r for r in refs if not r.startswith(("#", "data:image/png;base64,", "data:image/webp;base64,"))]
 
 
 def check_svg(svg: str) -> list[str]:
@@ -55,6 +60,8 @@ def check_svg(svg: str) -> list[str]:
         problems.append("animated but ignores prefers-reduced-motion")
     if filters_in_animation(svg):
         problems.append("animated with a filter, which is slow to draw")
+    if "@keyframes" in svg and shapes_in_each_frame(svg) > 250:
+        problems.append(f"{shapes_in_each_frame(svg)} shapes to draw for every frame, which makes the page stutter; scripts/build.py prerenders still art")
     outside = outside_references(svg)
     if outside:
         problems.append(f"refers to something outside the file {outside[:2]}")

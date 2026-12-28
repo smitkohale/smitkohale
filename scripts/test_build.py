@@ -1,14 +1,20 @@
-"""Tests for the profile build. Run them from anywhere (only fontTools is needed):
+"""Tests for the profile build. Run them from anywhere (they need what scripts/build.py needs):
 
     python scripts/test_build.py
 """
 from __future__ import annotations
 
+import base64
+import io
+import math
 import random
 import re
 import sys
 import tempfile
 from pathlib import Path
+
+import resvg_py
+from PIL import Image, ImageChops, ImageStat
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -344,6 +350,7 @@ def test_check_allows_only_inline_pngs() -> None:
     import check as checker
     svg = lambda ref: f'<svg><image href="{ref}"/></svg>'
     check("outside refs: an inline PNG is fine", checker.outside_references(svg("data:image/png;base64,AAAA")) == [])
+    check("outside refs: an inline WebP is fine", checker.outside_references(svg("data:image/webp;base64,AAAA")) == [])
     check("outside refs: ids in the file are fine", checker.outside_references('<svg><use href="#a"/><g fill="url(#b)"/></svg>') == [])
     check("outside refs: a web image is not", checker.outside_references(svg("https://x.test/a.png")) == ["https://x.test/a.png"])
     check("outside refs: an inline SVG or script is not",
@@ -616,6 +623,114 @@ def test_link_signs_hang_side_by_side_on_a_phone() -> None:
     check("signs: refuse an icon that doesn't exist", raises_value_error(lambda: link_sign(WINTER, "Blog", "feather")))
 
 
+def drawn(svg: str, width: int):
+    """The picture as pixels, `width` of them across, before anything moves."""
+    (w, h), high = size_of(svg), math.ceil(width * size_of(svg)[1] / size_of(svg)[0])
+    # A little empty room at the bottom makes the height whole pixels; otherwise resvg would stretch the picture to get there.
+    svg = re.sub(r'width="[^"]*" height="[^"]*" viewBox="[^"]*"', f'width="{width}" height="{high}" viewBox="0 0 {w:g} {high * w / width:.6f}"', svg, count=1)
+    # "optimize_speed" copies the pixels of a bitmap that is shown at its own size, instead of softening them
+    return Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, image_rendering="optimize_speed"))).convert("RGBA")
+
+
+def difference(a, b) -> float:
+    """How far two pictures are apart: the average over all pixels, out of 255."""
+    return max(ImageStat.Stat(ImageChops.difference(a, b)).mean)
+
+
+def test_a_line_of_text_is_one_outline() -> None:
+    """Every shape has to be drawn again for every frame, so letters that never move are not shapes of their own."""
+    from art.typeset import sans
+    d = Doc(200, 40, "t")
+    line = sans(600).text(d, "AV waves", 10, 28, 24, "#ff0000", tracking=0.05)
+    check("text: one outline, marked as lettering", line.count("<") == 1 and 'class="ink"' in line)
+    d.add(line)
+    one_by_one = Doc(200, 40, "t")
+    one_by_one.add(sans(600).text(one_by_one, "AV waves", 10, 28, 24, "#ff0000", tracking=0.05, each="x"))
+    a, b = drawn(d.render(), 400), drawn(one_by_one.render(), 400)
+    check("text: the same letters in the same places", a.getbbox() is not None and difference(a, b) < 0.5)
+
+
+MOVE = ".go{animation:go 1s infinite}@keyframes go{to{transform:translateX(9px)}}"
+
+
+def scene(body: str, css: str = MOVE, defs: str = "") -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" viewBox="0 0 100 60" fill="none"><title>t</title>'
+            f"<style>{css}</style><defs>{defs}</defs>{body}</svg>")
+
+
+def bits(color: str, n: int = 5, y: float = 10) -> str:
+    """`n` little paper triangles in a row."""
+    return "".join(f'<path d="M{18 * k + 4} {y}H{18 * k + 18}L{18 * k + 11} {y + 14}Z" fill="{color}"/>' for k in range(n))
+
+
+def outline(svg: str) -> str:
+    """The shapes of a picture in the order they are drawn: i for a bitmap, G for a group that moves, p for a path ..."""
+    body = re.sub(r"<(title|style|defs)\b.*?</\1>|<defs ?/>", "", svg, flags=re.S)
+    return " ".join("G" if "animation" in tag or 'class="go' in tag else {"image": "i", "path": "p", "use": "u", "g": "g"}.get(name, name)
+                    for tag, name in re.findall(r"(<(\w+)[^>]*>)", body) if name != "svg")
+
+
+def bitmaps(svg: str) -> list:
+    return [Image.open(io.BytesIO(base64.b64decode(data))) for data in re.findall(r'href="data:image/webp;base64,([^"]+)"', svg)]
+
+
+def test_prerender_draws_what_never_moves_ahead_of_time() -> None:
+    from art.prerender import prerender
+    word = '<path class="ink" d="M20 12H60V20H20Z" fill="#fff"/>'
+    svg = scene(bits("#f00") + f'<g class="go">{bits("#0f0", 1)}</g>' + bits("#00f", y=30))
+    done = prerender(svg, 2)
+    check("prerender: a bitmap for each stretch, below and above what moves", outline(done) == "i G p i")
+    check("prerender: looks the same", difference(drawn(svg, 200), drawn(done, 200)) < 0.6)
+    under, over = bitmaps(done)
+    check("prerender: as sharp as asked, and no bigger than needed", all(170 <= im.width <= 178 and 26 <= im.height <= 34 for im in (under, over)))
+    check("prerender: without loss", under.convert("RGBA").getpixel((14, 6)) == (255, 0, 0, 255))
+    check("prerender: lettering stays an outline", outline(prerender(scene(bits("#f00") + word + '<g class="go"/>'), 2)) == "i p G")
+    check("prerender: art that covers lettering still does", outline(prerender(scene(bits("#f00") + word + bits("#0f0") + '<g class="go"/>'), 2)) == "i p i G")
+    check("prerender: art beside lettering goes in the same bitmap", outline(prerender(scene(bits("#f00") + word + bits("#0f0", y=40) + '<g class="go"/>'), 2)) == "i p G")
+    check("prerender: a shape or two is not worth it", outline(prerender(scene(bits("#f00", 2) + '<g class="go"/>'), 2)) == "p p G")
+    used = scene(bits("#f00") + '<g class="go"><use href="#dot"/></g>', defs='<path id="dot" d="M0 0H9V9Z"/><path id="gone" d="M0 0H9V9Z"/>')
+    check("prerender: definitions nobody needs any more are dropped", 'id="dot"' in prerender(used, 2) and "gone" not in prerender(used, 2))
+
+
+def test_prerender_also_settles_the_inside_of_what_moves() -> None:
+    """A paper boat moves as one piece, so it can be one bitmap."""
+    from art.prerender import prerender
+    boat = scene(f'<g transform="translate(50 30) scale(.5)" fill="#0f0"><g class="go">{bits("#f00", 4, -9)}<path d="M-9 0H9V9Z"/></g></g>')
+    done = prerender(boat, 4)
+    check("prerender: the inside of a moving thing is one bitmap that moves", outline(done) == "g G i")
+    check("prerender: colours still come from the group around it", [drawn(s, 400).getpixel((208, 124)) for s in (boat, done)] == [(0, 255, 0, 255)] * 2)
+    check("prerender: no sharper than its size on the page", all(150 <= im.width <= 170 for im in bitmaps(done)))
+    grows = ".go{transform:scale(.25);animation:go 1s infinite}@keyframes go{0%{transform:scale(.1)}50%{transform:scale(.5) rotate(4deg)}}"
+    check("prerender: a thing that grows is as sharp as at its biggest", [170 <= im.width <= 178 for im in bitmaps(prerender(scene(f'<g class="go">{bits("#f00")}</g>', grows), 4))] == [True])
+    own_middle = ".go{transform-box:fill-box;transform-origin:center;animation:go 1s infinite}@keyframes go{to{transform:rotate(9deg)}}"
+    check("prerender: leaves alone what turns round its own middle", outline(prerender(scene(f'<g class="go">{bits("#f00")}</g>', own_middle), 2)) == "G p p p p p")
+    snow = '<g class="go"><g id="flakes">' + '<circle cx="9" cy="9" r="2" fill="#fff"/>' * 9 + '</g><use href="#flakes" y="-60"/></g>'
+    check("prerender: snow that is shown twice stays as it is", outline(prerender(scene(snow), 2)).endswith("u") and "image" not in prerender(scene(snow), 2))
+    framed = scene(f'<svg x="-10" width="120" height="60" viewBox="-10 0 120 60">{bits("#f00")}{snow}</svg>')
+    check("prerender: works inside a frame too", outline(prerender(framed, 2)).startswith("i G") and difference(drawn(framed, 200), drawn(prerender(framed, 2), 200)) < 0.6)
+
+
+def test_prerendered_pictures_look_the_same() -> None:
+    """Drawn both ways, a picture and its prerendered self are alike to the eye. (At half the size of the page's
+    pictures, to save time; `px` is how wide.)"""
+    from art import banner, cards, goodnight, headings, trail_map
+    from art.prerender import prerender
+    from art.theme import WINTER as T
+    from content import TOOLKIT
+    pictures = [("banner", banner.hero(T), 846), ("trail map", trail_map.trail_map(T, TOOLKIT), 846), ("footer, phone", goodnight.goodnight_phone(T), 480),
+                ("card", card_svg("grace"), 423), ("card, phone", cards.phone_card(T, ALSO_BUILT), 480), ("heading", headings.heading(T, "Featured work", "dark", "globe"), 600)]
+
+    for name, svg, px in pictures:
+        done = prerender(svg, px / size_of(svg)[0])
+        a, b = drawn(svg, px), drawn(done, px)
+        # In still art not a pixel moves; things in groups of their own can end up half a pixel to the side.
+        check(f"prerender, {name}: looks the same ({difference(a, b):.2f} of 255 off)", difference(a, b) < 0.6)
+        far_off = ImageChops.difference(a, b).convert("RGB").convert("L").point(lambda v: 255 if v > 60 else 0)
+        check(f"prerender, {name}: no patch looks different", far_off.resize((a.width // 5, a.height // 5), Image.BOX).getextrema()[1] <= 200)
+        shapes = len(re.findall(r"<(?:path|use|rect|circle|ellipse)\b", re.sub(r"<defs>.*?</defs>", "", done, flags=re.S)))
+        check(f"prerender, {name}: little is left to draw for each frame ({shapes} shapes)", shapes <= 170)
+
+
 def test_goodnight_rests_on_the_happy_ending() -> None:
     """With motion off, Grace waves, the snow robot she built is awake and the penguins' lantern is in sight."""
     from art.goodnight import G, PHONE, WIDE, goodnight, goodnight_phone
@@ -737,6 +852,29 @@ def test_animated_art_has_no_filters() -> None:
     check("filter check: allows a filter in a still image", checker.filters_in_animation(still) == [])
     check("filter check: allows animation without filters", checker.filters_in_animation(plain) == [])
     check("hero: no filters", checker.filters_in_animation(hero_svg()) == [])
+
+
+def test_checker_finds_art_that_is_slow_to_draw() -> None:
+    import check as checker
+    heavy = scene(bits("#f00", 300))
+    check("checker: hundreds of shapes in a picture that moves", any("300 shapes" in p for p in checker.check_svg(heavy)))
+    check("checker: they don't matter in a picture that stands still", not any("shapes" in p for p in checker.check_svg(scene(bits("#f00", 300), css=""))))
+    check("checker: definitions aren't drawn", checker.shapes_in_each_frame(scene(bits("#f00", 2), defs=bits("#0f0"))) == 2)
+
+
+def test_finished_pictures_are_sharp_and_quick_to_draw() -> None:
+    """What goes into the repository: still art as bitmaps, twice as many pixels as the page shows it with."""
+    import check as checker
+    done = build.finished("card-sentrascope.svg")
+    check("finished: still art is prerendered", len(bitmaps(done)) >= 3 and checker.shapes_in_each_frame(done) < 100)
+    check("finished: nothing for the checker to find", checker.check_svg(done) == [])
+    page = build.page()
+    for name, draw in build.artwork().items():
+        img = re.search(r"<img\b[^>]*>", page[page.index(f"/{name}"):] if name.startswith("h-") else page[page.rindex("<", 0, page.index(f"/{name}")):]).group(0)
+        w, h = size_of(draw())
+        by = re.search(r'\b(width|height)="(\d+)(%?)"', img)
+        shown = PHONE_PX if name.endswith("-phone.svg") else 846 if not by or by[3] else int(by[2]) if by[1] == "width" else int(by[2]) * w / h
+        check(f"finished: {name} is at least twice as sharp as it is shown", build.density(name) * w >= (3 if name.endswith("-phone.svg") else 2) * shown - 1)
 
 
 if __name__ == "__main__":

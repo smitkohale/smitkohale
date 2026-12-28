@@ -1,8 +1,9 @@
 """Draws text as glyph outlines, so every viewer sees the same letters.
 
-SVG files shown in a README can't load web fonts, so each glyph is written once
-into the file's <defs> and placed with <use>. Kerning comes from the font's
-GPOS table.
+SVG files shown in a README can't load web fonts. A line of text is one path, because a browser
+draws an animated picture all over again for every frame, one shape after the other. Only letters
+that move by themselves are shapes of their own: each glyph is written once into the file's <defs>
+and placed with <use>. Kerning comes from the font's GPOS table.
 """
 from __future__ import annotations
 
@@ -41,6 +42,37 @@ class _FlatPen(BasePen):
             u = 1 - t
             self.contours[-1].append(tuple(u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * e[i]
                                            for i in (0, 1)))
+
+
+class _InkPen(BasePen):
+    """Writes glyphs one after the other into a single path, y down, on a grid of `grid` font units."""
+
+    def __init__(self, glyphset, grid: int):
+        super().__init__(glyphset)
+        self.grid, self.dx, self.at, self.out = grid, 0.0, (0, 0), []
+
+    def _step(self, *points) -> str:
+        on_grid = [(round((x + self.dx) / self.grid), round(-y / self.grid)) for x, y in points]
+        x0, y0 = self.at
+        self.at = on_grid[-1]
+        return " ".join(f"{x - x0} {y - y0}" for x, y in on_grid).replace(" -", "-")
+
+    def _moveTo(self, p):
+        self.out.append("m" + self._step(p))
+        self.start = self.at
+
+    def _lineTo(self, p):
+        self.out.append("l" + self._step(p))
+
+    def _qCurveToOne(self, b, e):
+        self.out.append("q" + self._step(b, e))
+
+    def _curveToOne(self, b, c, e):
+        self.out.append("c" + self._step(b, c, e))
+
+    def _closePath(self):
+        self.out.append("z")
+        self.at = self.start
 
 
 class Face:
@@ -162,9 +194,13 @@ class Face:
                              f'<use href="#{gid}" transform="translate({f(x0 + gx * k)} {f(y)}) scale({f(k, 5)} {f(-k, 5)})"/></g>')
                 visible += 1
             return f'<g fill="{fill}" {attrs}>' + "".join(parts) + "</g>"
-        uses = "".join(f'<use href="#{self.ref(doc, g)}" x="{f(gx, 0)}"/>' for g, gx in glyphs if self.path(g))
-        return (f'<g fill="{fill}" transform="translate({f(x0)} {f(y)}) scale({f(k, 5)} {f(-k, 5)})" {attrs}>'
-                + uses + "</g>")
+        grid = max(1, int(0.04 / k))        # 0.04 units of the picture: finer than anyone can see
+        pen = _InkPen(self.glyphset, grid)
+        for g, gx in glyphs:
+            pen.dx = gx
+            self.glyphset[g].draw(pen)
+        return (f'<path class="ink" fill="{fill}" transform="translate({f(x0)} {f(y)}) scale({f(k * grid, 5)})"'
+                f'{" " + attrs if attrs else ""} d="{"".join(pen.out)}"/>')
 
 
 @lru_cache(maxsize=None)

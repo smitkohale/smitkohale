@@ -4,11 +4,12 @@
     python scripts/build.py --only card      # just the pictures whose name contains "card"
 
 The pictures go to assets/art/winter/, which holds only drawn art: a build without --only deletes
-the files there that it no longer draws. The page is the template scripts/page-template.md with a
-picture in place of each ${name}. Check the result with scripts/check.py, and test the build
-itself with scripts/test_build.py.
+the files there that it no longer draws. In each picture the parts that never move are drawn ahead
+of time, so that a browser has little to do for every frame (see art/prerender.py). The page is the
+template scripts/page-template.md with a picture in place of each ${name}. Check the result with
+scripts/check.py, and test the build itself with scripts/test_build.py.
 
-Needs Python 3.10+ and fontTools (pip install fonttools).
+Needs Python 3.10+, fontTools, resvg and Pillow (pip install fonttools resvg_py pillow).
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import argparse
 import re
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from html import escape
 from pathlib import Path
 
@@ -27,6 +29,7 @@ from art.banner import hero, hero_phone  # noqa: E402
 from art.cards import BESIDE, PHONE_SHARE, SHOWN, WIDE_SHOWN, phone_card, project_card, wide_card  # noqa: E402
 from art.goodnight import goodnight, goodnight_phone  # noqa: E402
 from art.headings import heading  # noqa: E402
+from art.prerender import prerender  # noqa: E402
 from art.signs import SHOWN as SIGN_SHOWN, link_sign  # noqa: E402
 from art.theme import WINTER  # noqa: E402
 from art.trail_map import trail_map, trail_map_phone  # noqa: E402
@@ -64,6 +67,19 @@ def artwork() -> dict:
 
 
 # ----- the page ---------------------------------------------------------------------------------
+
+
+def density(name: str) -> float:
+    """Pixels for each unit of a picture, in the parts of it that are drawn ahead of time: twice as
+    many as a desktop page shows it with, and three times as many as a phone does."""
+    if name.endswith("-phone.svg"):
+        return 960 / 640
+    return 2.0 if name.startswith(("h-", "sign-")) else 1692 / 1280
+
+
+def finished(name: str) -> str:
+    """A picture as it goes into the repository."""
+    return prerender(artwork()[name](), density(name))
 
 
 def _img(name: str, alt: str, size: str) -> str:
@@ -130,23 +146,20 @@ def main() -> None:
     parser.add_argument("--only", help="only draw pictures whose name contains this")
     args = parser.parse_args()
 
-    out, files, total = ROOT / ART, artwork(), 0
+    out, files, total, start = ROOT / ART, artwork(), 0, time.time()
     out.mkdir(parents=True, exist_ok=True)
-    for name, draw in files.items():
-        if args.only and args.only not in name:
-            continue
-        start = time.time()
-        svg = draw()
-        (out / name).write_text(svg, encoding="utf-8", newline="\n")
-        size = len(svg.encode())
-        total += size
-        print(f"{name:44s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
+    wanted = [name for name in files if not args.only or args.only in name]
+    with ProcessPoolExecutor(min(4, len(wanted) or 1)) as pool:
+        for name, svg in zip(wanted, pool.map(finished, wanted)):
+            (out / name).write_text(svg, encoding="utf-8", newline="\n")
+            total += len(svg.encode())
+            print(f"{name:44s} {len(svg.encode()) / 1024:7.1f} KB")
     if not args.only:
         for old in stale(out, files):
             old.unlink()
             print(f"{old.name:44s} removed: no longer drawn")
     (ROOT / "README.md").write_text(page(), encoding="utf-8", newline="\n")
-    print(f"{'total':44s} {total / 1024:7.1f} KB, and README.md")
+    print(f"{'total':44s} {total / 1024:7.1f} KB and README.md, in {time.time() - start:.0f} s")
 
 
 if __name__ == "__main__":
