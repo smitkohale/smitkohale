@@ -78,8 +78,9 @@ def mix(a: str, b: str, t: float) -> str:
 class Doc:
     """One SVG file: collects defs, glyph outlines, CSS and body markup."""
 
-    def __init__(self, width: float, height: float, title: str, desc: str = "", seed: int = 7):
-        self.w, self.h = width, height
+    def __init__(self, width: float, height: float, title: str, desc: str = "", seed: int = 7, below: float = 0):
+        """below: empty room under the picture, on top of its height."""
+        self.w, self.h, self.below = width, height, below
         self.title, self.desc = title, desc
         self.defs: list[str] = []
         self.css: list[str] = []
@@ -122,8 +123,9 @@ class Doc:
         return self._shared[key]
 
     def render(self) -> str:
-        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{f(self.w)}" height="{f(self.h)}" '
-                f'viewBox="0 0 {f(self.w)} {f(self.h)}" role="img" aria-labelledby="title" fill="none">')
+        h = self.h + self.below
+        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{f(self.w)}" height="{f(h)}" '
+                f'viewBox="0 0 {f(self.w)} {f(h)}" role="img" aria-labelledby="title" fill="none">')
         out = [head, f'<title id="title">{escape(self.title)}</title>']
         if self.desc:
             out.append(f"<desc>{escape(self.desc)}</desc>")
@@ -131,6 +133,10 @@ class Doc:
         glyph_defs = [f'<path id="{gid}" d="{d}"/>' for gid, d in self.glyphs.items()]
         if self.defs or glyph_defs:
             out.append("<defs>" + "".join(self.defs + glyph_defs) + "</defs>")
-        out.extend(self.body)
+        if self.below:          # a frame of its own, wider than the picture, cuts off what hangs over the bottom edge
+            w = f(self.w + 20)
+            out += [f'<svg x="-10" width="{w}" height="{f(self.h)}" viewBox="-10 0 {w} {f(self.h)}">', *self.body, "</svg>"]
+        else:
+            out += self.body
         out.append("</svg>")
         return "\n".join(out) + "\n"

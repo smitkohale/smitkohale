@@ -139,6 +139,7 @@ def lighthouse(d: Doc, T: dict) -> str:
     tower = lambda y: 15 + (y - 84) * 0.085
     band = lambda y0, y1: poly_d([(lx - tower(y0), y0), (lx + tower(y0), y0), (lx + tower(y1), y1), (lx - tower(y1), y1)])
     rock = paper.cut_edge([(466, 332), (482, 288), (506, 262), (534, 246), (590, 242), (618, 258), (644, 262), (660, 332)], rng, 9, 2)
+    rock = [(x, min(y, FLOOR + 4)) for x, y in rock]       # no further under the snow than the sea goes
     snow = paper.cut_edge([(500, 268), (520, 246), (552, 236), (592, 234), (620, 248), (650, 254), (650, 270), (622, 268), (604, 260), (590, 270), (566, 258), (544, 272), (524, 266), (500, 268)], rng, 8, 1.2)
     house = (paper.cast(band(84, 252), 1)
              + f'<path d="{band(84, 252)}" fill="{T["snow"]}"/>'

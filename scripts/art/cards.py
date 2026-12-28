@@ -1,9 +1,10 @@
 """The project cards. The top of each is a small animated paper scene about the project (see
 card_scenes.py); the snow in front of it is the sheet the words are printed on.
 
-All sizes are in the card's own units. The page shows a project card 413 px wide on a desktop
-(see DESK: 24 units of text come out at 15 px) and as wide as the column on a phone, which is only
-309 px. So phones get cards of their own, with bigger words (see PHONE) and a line for each number.
+All sizes are in the card's own units. On a desktop the page has to show a project card SHOWN px
+wide (24 units of text come out at 15 px; see DESK); on a phone it is as wide as the column, which
+is only 309 px. So phones get cards of their own, with bigger words (see PHONE) and a line for each
+number.
 """
 from __future__ import annotations
 
@@ -20,6 +21,10 @@ CARD_W, CARD_H = 640, 616
 WIDE_W, WIDE_H = 1280, 424
 WORDS_X = 582             # where the wide card's words begin
 CORNER, PAD = 24, 36
+SHOWN, WIDE_SHOWN = 404, 820             # px on the page. With their room, two cards and a space are as wide as the wide card.
+BESIDE = 4                               # px of room on either side of a project card, for the page to give ...
+PHONE_SHARE = 97                         # ... so on a phone, a card is this many % of the column wide
+BELOW, PHONE_BELOW = 12.7, 21.5          # room under a card, part of the picture: 8 px on a desktop, 10 px on a phone
 SNOW = {"shop": 418}      # where the snow begins in front of a scene on a stacked card; 311 in front of the others
 
 
@@ -38,7 +43,7 @@ class Print:
 
 
 DESK = Print(title=46, kicker=18, flag=18, body=24, step=32, lines=2, number=44, label=18.5, tools=20)
-PHONE = Print(title=49, kicker=23, flag=22, body=28, step=37, lines=3, number=42, label=26, tools=24)
+PHONE = Print(title=49, kicker=23, flag=22.5, body=28, step=37, lines=3, number=42, label=26, tools=24)
 
 
 def snow_paper(T: dict) -> str:
@@ -137,12 +142,12 @@ def _phone_words(p: dict, x: float, y: float, w: float):
     return y_tracks + 40 + 28, draw
 
 
-def _open(p: dict, w: float, h: float) -> Doc:
+def _open(p: dict, w: float, h: float, below: float = BELOW) -> Doc:
     if p["scene"] not in SCENES:
         raise ValueError(f'{p["title"]}: there is no scene called {p["scene"]!r}; there are {", ".join(SCENES)}')
     _, story = SCENES[p["scene"]]
     return Doc(w, h, f'{p["title"]}: {p["kicker"].title()}', f'{" ".join(p["tagline"])} In the picture: {story}',
-               seed=sum(map(ord, p["title"])))
+               seed=sum(map(ord, p["title"])), below=below)
 
 
 def _back(T: dict, points: str) -> str:
@@ -172,7 +177,7 @@ def phone_card(T: dict, p: dict) -> str:
     """Any project's card for a phone: as tall as its words need."""
     snow = SNOW.get(p["scene"], 311)
     h, words = _phone_words(p, PAD, snow + 60, CARD_W - 2 * PAD)
-    d = _open(p, CARD_W, h)
+    d = _open(p, CARD_W, h, PHONE_BELOW)
     draw = SCENES[p["scene"]][0]
     scene = draw(d, T, CARD_W) if p["scene"] in SNOW else draw(d, T)
     return _stacked(d, T, p, h, snow, scene, lambda: words(d, T))

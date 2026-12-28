@@ -33,16 +33,10 @@ ${h-experience}
 ${h-work}
 
 <p align="center">
-  <a href="https://github.com/smitkohale/APGuard">${card-apguard}</a>&nbsp;&nbsp;
+  <a href="https://github.com/smitkohale/APGuard">${card-apguard}</a>
   <a href="https://github.com/smitkohale/review-authenticity-engine">${card-review-authenticity-engine}</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/smitkohale/Sentrascope">${card-sentrascope}</a>&nbsp;&nbsp;
+  <a href="https://github.com/smitkohale/Sentrascope">${card-sentrascope}</a>
   <a href="https://github.com/smitkohale/grace">${card-grace}</a>
-</p>
-
-<p align="center">
   <a href="https://github.com/smitkohale/Fern-Fable">${card-fern-fable}</a>
 </p>
 

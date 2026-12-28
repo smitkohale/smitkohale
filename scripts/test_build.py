@@ -111,15 +111,15 @@ def test_phone_cards_read_well_on_a_phone() -> None:
     import check as checker
     from art import cards
     from art.theme import WINTER as T
-    size = cards.PHONE
-    smallest = min(size.kicker, size.body, size.label, size.tools, size.flag) * PHONE_PX / cards.CARD_W
+    size, px = cards.PHONE, PHONE_PX * cards.PHONE_SHARE / 100
+    smallest = min(size.kicker, size.body, size.label, size.tools, size.flag) * px / cards.CARD_W
     check(f"phone cards: the smallest words are {smallest:.1f} px tall", smallest >= 10.5)
     for p in PROJECTS + [ALSO_BUILT]:
         name = f"phone card, {p['title']}"
         svg, desk = cards.phone_card(T, p), card_svg(p["slug"])
         w, h = size_of(svg)
         check(f"{name}: as wide as the other phone pictures", w == 640)
-        check(f"{name}: shorter than a phone screen", h * PHONE_PX / w <= 440)
+        check(f"{name}: shorter than a phone screen", h * px / w <= 440)
         check(f"{name}: the same title and description as on a desktop", len(told(svg)) == 2 and told(svg) == told(desk))
         check(f"{name}: moves, cheaply and with nothing from outside", "@keyframes" in svg and checker.filters_in_animation(svg) == []
               and group_opacity(svg) == [] and overridden(svg) == [] and checker.outside_references(svg) == [])
@@ -206,9 +206,35 @@ def test_narrow_screens_get_the_phone_art() -> None:
     check("page: nothing else is chosen by width", {name for name, media in sources.items() if "width" in media} == phone)
 
 
-def test_two_cards_fit_side_by_side_on_a_laptop() -> None:
-    gap = 3 * 0.29 * 14          # three spaces of 14 px text, in the widest of GitHub's fonts
-    check("page: two cards and the gap between them fit the column", 2 * build.CARD_PX + gap <= LAPTOP_PX)
+def test_cards_line_up_at_every_width() -> None:
+    """All cards are in one paragraph, so they wrap where they have to. The room beside them is
+    hspace, and the room below is part of the pictures, because GitHub drops vspace. Any character
+    but a space would push a card that stands alone off centre."""
+    from art.cards import BESIDE, PHONE_SHARE, SHOWN, WIDE_SHOWN
+    page, art = build.page(), build.artwork()
+    row = re.search(r'<p align="center">((?:(?!</p>).)*card-apguard.*?)</p>', page, re.S).group(1)
+    check("page: all the cards in one paragraph", all(f"card-{p['slug']}." in row for p in PROJECTS + [ALSO_BUILT]))
+    check("page: nothing but spaces between them", re.sub(r"<a .*?</a>", "", row, flags=re.S).strip() == "")
+    pair, space = 2 * (SHOWN + 2 * BESIDE), 0.29 * 14          # a space of GitHub's 14 px text
+    check("page: two cards fit side by side on a laptop", pair + space <= LAPTOP_PX)
+    check("page: the wide card is as wide as two others", abs(WIDE_SHOWN + 2 * BESIDE - pair - space) < 0.5)
+    for p in PROJECTS + [ALSO_BUILT]:
+        img, narrow = (re.search(rf'<{tag}\b[^>]*card-{p["slug"]}{end}\.svg"[^>]*>', row).group(0) for tag, end in (("img", ""), ("source", "-phone")))
+        px = WIDE_SHOWN if p is ALSO_BUILT else SHOWN
+        room = int((re.search(r'hspace="(\d+)"', img) or [0, 0])[1])
+        check(f"page: the size of {p['slug']}", f'width="{px}"' in img and room == (0 if p is ALSO_BUILT else BESIDE))
+        # GitHub shrinks a picture to the width of the column, but not the room beside it.
+        check(f"page: {p['slug']} never sticks out of the column", all(min(px, column) + 2 * room <= column for column in (516, 615, 649, 817, LAPTOP_PX, 846)))
+        share = PHONE_SHARE / 100
+        check(f"page: {p['slug']} and its room fit on a phone", f' width="{PHONE_SHARE}%"' in narrow and all(share * column + 2 * BESIDE <= column for column in (PHONE_PX, SMALL_PHONE_PX)))
+        for name, shown, want in ((f"card-{p['slug']}.svg", px, 8), (f"card-{p['slug']}-phone.svg", share * PHONE_PX, 10)):
+            svg = art[name]()
+            w, h = size_of(svg)
+            inner = re.search(r'<svg x="(\S+)" width="(\S+)" height="(\S+)"', svg)
+            x, iw, ih = map(float, inner.groups()) if inner else (0, w, h)
+            check(f"{name}: keeps its distance ({(h - ih) * shown / w:.1f} px)", abs((h - ih) * shown / w - want) < 0.6)
+            # A cut along the sides could fall inside a screen pixel, where the dark sheets show through the snow on top of them.
+            check(f"{name}: is cut off at the bottom only", x < 0 and x + iw > w)
 
 
 def test_checker_finds_mistakes_on_the_page() -> None:

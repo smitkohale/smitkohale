@@ -24,10 +24,10 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
 from art.banner import hero, hero_phone  # noqa: E402
-from art.cards import phone_card, project_card, wide_card  # noqa: E402
+from art.cards import BESIDE, PHONE_SHARE, SHOWN, WIDE_SHOWN, phone_card, project_card, wide_card  # noqa: E402
 from art.goodnight import goodnight, goodnight_phone  # noqa: E402
 from art.headings import heading  # noqa: E402
-from art.signs import SHOWN, link_sign  # noqa: E402
+from art.signs import SHOWN as SIGN_SHOWN, link_sign  # noqa: E402
 from art.theme import WINTER  # noqa: E402
 from art.trail_map import trail_map, trail_map_phone  # noqa: E402
 from content import ALSO_BUILT, FOOTER_ALT, HEADINGS, HERO_ALT, PROJECTS, SIGNS, TOOLKIT  # noqa: E402
@@ -36,10 +36,8 @@ THEME = WINTER
 ART = f"assets/art/{THEME['name']}"
 
 # GitHub gives a profile README 846 px on a wide screen, 831 px on a 1280 px laptop, about 380 to
-# 515 px on a tablet and 309 px on a phone. Two cards fit side by side on the first two.
-CARD_PX = 408
-PAIR_PX = 2 * CARD_PX + 12               # two cards and the gap between them
-NARROW = "(max-width: 900px)"            # these screens get the phone art
+# 515 px on a tablet and 309 px on a phone. These screens get the phone art:
+NARROW = "(max-width: 900px)"
 
 
 def artwork() -> dict:
@@ -72,10 +70,12 @@ def _img(name: str, alt: str, size: str) -> str:
     return f'<img src="{ART}/{name}.svg" {size} alt="{escape(alt)}">'
 
 
-def _with_phone(name: str, alt: str, size: str) -> str:
-    """A picture with its phone version for narrow screens. That source must not mention a colour
-    scheme too: GitHub rewrites those sources for visitors who have picked a theme."""
-    return f'<picture><source media="{NARROW}" srcset="{ART}/{name}-phone.svg">{_img(name, alt, size)}</picture>'
+def _with_phone(name: str, alt: str, size: str, narrow: str = "") -> str:
+    """A picture with its phone version for narrow screens, there in the size `narrow` if that is
+    another one. That source must not mention a colour scheme too: GitHub rewrites those sources
+    for visitors who have picked a theme."""
+    size_there = f" {narrow}" if narrow else ""
+    return f'<picture><source media="{NARROW}" srcset="{ART}/{name}-phone.svg"{size_there}>{_img(name, alt, size)}</picture>'
 
 
 def _heading(key: str) -> str:
@@ -95,9 +95,11 @@ def pictures() -> dict[str, str]:
         "footer": _with_phone("footer", FOOTER_ALT, full),
     }
     out |= {f"h-{key}": _heading(key) for key in HEADINGS}
-    out |= {f"sign-{key}": _img(f"sign-{key}", label, f'height="{SHOWN}"') for key, (label, _) in SIGNS.items()}
-    out |= {f"card-{p['slug']}": _with_phone(f"card-{p['slug']}", p["alt"], f'width="{CARD_PX}"') for p in PROJECTS}
-    out[f"card-{ALSO_BUILT['slug']}"] = _with_phone(f"card-{ALSO_BUILT['slug']}", ALSO_BUILT["alt"], f'width="{PAIR_PX}"')
+    out |= {f"sign-{key}": _img(f"sign-{key}", label, f'height="{SIGN_SHOWN}"') for key, (label, _) in SIGNS.items()}
+    for p in PROJECTS + [ALSO_BUILT]:
+        # The wide card always has a row to itself, so it needs no room at its sides.
+        size = f'width="{WIDE_SHOWN}"' if p is ALSO_BUILT else f'width="{SHOWN}" hspace="{BESIDE}"'
+        out[f"card-{p['slug']}"] = _with_phone(f"card-{p['slug']}", p["alt"], size, f'width="{PHONE_SHARE}%"')
     return out
 
 
