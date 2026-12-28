@@ -109,7 +109,7 @@ WIDE = Lay(
 
 PHONE = Lay(
     w=640, h=780, left=36.0, right=608.0, name_at=(136, 112),
-    roles=("DATA ANALYST  ·  DATA ENGINEER", "APPLIED ML"), roles_at=(190, 35, 25), tagline_at=(280, 37, 28),
+    roles=("DATA ANALYST  ·  DATA ENGINEER", "APPLIED ML"), roles_at=(190, 36, 26), tagline_at=(281, 38, 29),
     sky=([(-20, 116), (150, 92), (330, 122), (500, 88), (660, 114)],
          [(-20, 252), (170, 274), (360, 240), (520, 268), (660, 244)],
          [(-20, 404), (180, 386), (400, 410), (660, 388)]),

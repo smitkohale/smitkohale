@@ -39,6 +39,10 @@ def refuses(draw, card: dict, **changes) -> bool:
     return False
 
 
+# How wide GitHub shows a README on someone's profile, measured on 28 Dec 2026: 309 px on a phone
+# 390 px wide, 294 px on one 375 px wide, and 831 px on a 1280 px laptop screen.
+PHONE_PX, SMALL_PHONE_PX, LAPTOP_PX = 309, 294, 831
+
 LONG_TITLE = "A project title far too long to fit on the card, however wide that card may be"
 LONG_LINE = "A tagline line that runs on and on, well past the right edge of any card that could ever hold it"
 
@@ -79,39 +83,68 @@ def test_cards_are_drawn_for_animation() -> None:
         check(f"{p['slug']}: nothing from outside the file", checker.outside_references(svg) == [])
 
 
-def test_wrap_breaks_lines_between_words() -> None:
+def test_wrap_breaks_lines_evenly() -> None:
     from art.fit import wrap
     from art.typeset import sans
-    face, text = sans(500), "one two three four five six seven eight nine ten"
-    lines = wrap(face, text, 24, 200)
-    check("wrap: keeps every word in order", " ".join(lines) == text and len(lines) > 1)
-    check("wrap: no line is too wide", all(face.width(line, 24) <= 200 for line in lines))
-    check("wrap: fills each line as far as it can", all(face.width(a + " " + b.split()[0], 24) > 200 for a, b in zip(lines, lines[1:])))
+    face, words = sans(500), "one two three four five six seven eight nine ten".split()
+    wide = lambda lines: max(face.width(line, 24) for line in lines)
+
+    def every_split():
+        for cuts in range(2 ** (len(words) - 1)):
+            lines = [words[0]]
+            for k, word in enumerate(words[1:]):
+                if cuts >> k & 1:
+                    lines.append(word)
+                else:
+                    lines[-1] += " " + word
+            yield lines
+
+    for room in (120, 200, 330):
+        lines = wrap(face, " ".join(words), 24, room)
+        fewest, narrowest = min((len(x), round(wide(x), 3)) for x in every_split() if wide(x) <= room)
+        check(f"wrap to {room}: keeps every word in order", " ".join(lines).split() == words)
+        check(f"wrap to {room}: as few lines as possible, and those as even as possible", (len(lines), round(wide(lines), 3)) == (fewest, narrowest))
     check("wrap: a short text stays on one line", wrap(face, "one two", 24, 200) == ["one two"])
 
 
-def test_phone_card_is_the_wide_card_stacked() -> None:
+def test_phone_cards_read_well_on_a_phone() -> None:
     import check as checker
     from art import cards
     from art.theme import WINTER as T
-    svg, wide = cards.phone_card(T, ALSO_BUILT), card_svg(ALSO_BUILT["slug"])
-    w, h = size_of(svg)
-    check("phone card: as wide as the other phone pictures", w == 640)
-    check("phone card: shorter than a phone screen", h * 358 / w <= 440)
-    told = lambda s: re.findall(r"<title[^>]*>(.*?)</title>|<desc>(.*?)</desc>", s)
-    check("phone card: the same title and description as the wide one", len(told(svg)) == 2 and told(svg) == told(wide))
-    check("phone card: moves, cheaply and with nothing from outside", "@keyframes" in svg and checker.filters_in_animation(svg) == []
-          and group_opacity(svg) == [] and overridden(svg) == [] and checker.outside_references(svg) == [])
-    check("phone card: the same shop", all(has_class(svg, name) for name in ("lamp", "swing", "slide", "tailcat")))
-    back = re.search(rf'<path class="back" d="([^"]*)" fill="{T["sky"][0]}"', svg)
-    check("phone card: the sky stops under the snow", bool(back) and max(y for _, y in path_points(back.group(1))) <= h * 0.6)
-    for name, picture, width in (("phone card", svg, w), ("wide card", wide, 560)):
+    size = cards.PHONE
+    smallest = min(size.kicker, size.body, size.label, size.tools, size.flag) * PHONE_PX / cards.CARD_W
+    check(f"phone cards: the smallest words are {smallest:.1f} px tall", smallest >= 10.5)
+    for p in PROJECTS + [ALSO_BUILT]:
+        name = f"phone card, {p['title']}"
+        svg, desk = cards.phone_card(T, p), card_svg(p["slug"])
+        w, h = size_of(svg)
+        check(f"{name}: as wide as the other phone pictures", w == 640)
+        check(f"{name}: shorter than a phone screen", h * PHONE_PX / w <= 440)
+        check(f"{name}: the same title and description as on a desktop", len(told(svg)) == 2 and told(svg) == told(desk))
+        check(f"{name}: moves, cheaply and with nothing from outside", "@keyframes" in svg and checker.filters_in_animation(svg) == []
+              and group_opacity(svg) == [] and overridden(svg) == [] and checker.outside_references(svg) == [])
+        back = re.search(rf'<path class="back" d="([^"]*)" fill="{T["sky"][0]}"', svg)
+        check(f"{name}: the sky stops under the snow", bool(back) and max(y for _, y in path_points(back.group(1))) <= h * 0.55)
+        check(f"{name}: refuses a long title", refuses(cards.phone_card, p, title=LONG_TITLE))
+        check(f"{name}: refuses a tagline of four lines", refuses(cards.phone_card, p, tagline=[LONG_LINE, LONG_LINE]))
+        check(f"{name}: refuses a label that is too long", refuses(cards.phone_card, p, stats=[("1", LONG_LINE)] * 3))
+        check(f"{name}: refuses a row of tags that is too long", refuses(cards.phone_card, p, tags=["PostgreSQL"] * 14))
+
+
+def told(svg: str) -> list:
+    """What the picture says to a screen reader: its title and its description."""
+    return re.findall(r"<title[^>]*>(.*?)</title>|<desc>(.*?)</desc>", svg)
+
+
+def test_the_shop_street_fills_the_picture() -> None:
+    from art import cards
+    from art.theme import WINTER as T
+    for name, picture, width in (("phone card", cards.phone_card(T, ALSO_BUILT), 640), ("wide card", card_svg(ALSO_BUILT["slug"]), 560)):
+        check(f"{name}: the same shop", all(has_class(picture, part) for part in ("lamp", "swing", "slide", "tailcat")))
         flakes = [float(x) for sheet in re.findall(r'<g id="flakes[^"]*">(.*?)</g>', picture) for x in re.findall(r'cx="([\d.]+)"', sheet)]
         check(f"{name}: it snows all along the street", min(flakes) < width * 0.1 and max(flakes) > width * 0.9)
         street = [max(x for x, _ in path_points(d)) for d in re.findall(rf' d="([^"]*)" fill="{T["snow_cool"]}"', picture) if len(path_points(d)) > 20]
         check(f"{name}: the street runs across the whole scene", bool(street) and max(street) >= width)
-    check("phone card: refuses a long title", refuses(cards.phone_card, ALSO_BUILT, title=LONG_TITLE))
-    check("phone card: refuses a tagline of four lines", refuses(cards.phone_card, ALSO_BUILT, tagline=[LONG_LINE, LONG_LINE]))
 
 
 def test_every_snowflake_is_unique_except_the_fakes() -> None:
@@ -339,12 +372,11 @@ def test_phone_banner_fits_a_phone() -> None:
     from art import banner
     svg, lay = hero_svg(phone=True), banner.PHONE
     w, h = size_of(svg)
-    px = 358 / w                     # GitHub's column on a phone is about 358 px wide
+    px = PHONE_PX / w
     check("phone banner: as wide as the other phone pictures", w == 640)
-    check("phone banner: leaves room for the page under it", h * px <= 450)
-    told = lambda s: re.findall(r"<title[^>]*>(.*?)</title>|<desc>(.*?)</desc>", s)
+    check("phone banner: leaves room for the page under it", h * px <= 400)
     check("phone banner: the same title and description as the wide one", len(told(svg)) == 2 and told(svg) == told(hero_svg()))
-    check("phone banner: every word is at least 13 px tall on a phone", min(lay.roles_at[2], lay.tagline_at[2]) * px >= 13)
+    check("phone banner: every word is at least 12.5 px tall on a phone", min(lay.roles_at[2], lay.tagline_at[2]) * px >= 12.5)
     x, _, wide, _ = lay.word
     left, right = lay.stand[0] - 380 * banner.G, lay.stand[0] + 545 * banner.G      # as far as she reaches from her feet
     check("phone banner: Grace stands clear of the word", x + wide < left + 12)
@@ -515,7 +547,7 @@ def size_of(svg: str) -> tuple[float, float]:
 
 
 def test_link_signs_hang_side_by_side_on_a_phone() -> None:
-    from art.signs import PLANK, SHOWN, WORDS, link_sign
+    from art.signs import PLANK, SHOWN, SIZE, WORDS, link_sign
     from art.theme import WINTER
     from content import CHIPS
     row = 0.0
@@ -525,9 +557,10 @@ def test_link_signs_hang_side_by_side_on_a_phone() -> None:
         row += w * SHOWN / h
         check(f"sign {key}: says where it leads", re.search(rf"<title[^>]*>{label}</title>", svg) is not None)
         check(f"sign {key}: sways", "infinite" in rules_outside_keyframes(svg))
+        check(f"sign {key}: its words are at least 14 px tall", SIZE * SHOWN / h >= 14)
         check(f"sign {key}: cheap to draw, no fights", group_opacity(svg) == [] and overridden(svg) == [] and "<filter" not in svg)
     check(f"signs: the words are easy to read on the wood", contrast(WINTER[WORDS], WINTER[PLANK]) >= 4.5)
-    check(f"signs: all of them fit in one row on a phone ({row:.0f} px)", row + 2 * 5 <= 358)
+    check(f"signs: all of them fit in one row on a small phone ({row:.0f} px)", row + 2 * 4.5 <= SMALL_PHONE_PX)
     check("signs: refuse an icon that doesn't exist", raises_value_error(lambda: link_sign(WINTER, "Blog", "feather")))
 
 

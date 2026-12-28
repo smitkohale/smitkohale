@@ -8,9 +8,9 @@ from .icons import ICONS, icon
 from .svg import Doc, f, mix, pivot, poly_d
 from .typeset import sans
 
-SHOWN = 56                              # how tall the page shows them, in pixels
-H, NAIL, TOP, PLANK_H = 82.0, 9.0, 31.0, 43.0
-SIZE, ICON, PAD, MARGIN = 23.0, 25.0, 16.0, 7.0
+SHOWN = 48                              # how tall the page shows them, in pixels: three fit side by side on a phone
+H, NAIL, TOP, PLANK_H = 77.0, 7.0, 26.0, 43.0
+SIZE, ICON, PAD, MARGIN = 23.0, 25.0, 12.0, 5.0
 PLANK, WORDS = "wood", "cream"          # palette names
 
 

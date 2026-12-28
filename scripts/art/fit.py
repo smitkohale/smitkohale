@@ -16,12 +16,23 @@ def fit_lines(card: str, lines, room: int) -> None:
 
 
 def wrap(face, text: str, size: float, room: float) -> list[str]:
-    """The text broken into lines no wider than `room`, each as full as it can be."""
-    lines = [""]
-    for word in text.split():
-        longer = f"{lines[-1]} {word}".strip()
-        if lines[-1] and face.width(longer, size) > room:
-            lines.append(word)
-        else:
-            lines[-1] = longer
-    return lines
+    """The text broken into as few lines as fit in `room`, and those as even as they can be."""
+    words = text.split()
+
+    def fill(room: float) -> list[str]:
+        lines = words[:1]
+        for word in words[1:]:
+            longer = f"{lines[-1]} {word}"
+            if face.width(longer, size) > room:
+                lines.append(word)
+            else:
+                lines[-1] = longer
+        return lines
+
+    lines = fill(room)
+    while True:         # narrower and narrower, as long as that doesn't take another line
+        widest = max(face.width(line, size) for line in lines)
+        tighter = fill(widest - 0.01)
+        if len(tighter) > len(lines) or max(face.width(line, size) for line in tighter) >= widest:
+            return lines
+        lines = tighter
