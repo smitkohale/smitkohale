@@ -617,16 +617,19 @@ def test_link_signs_hang_side_by_side_on_a_phone() -> None:
 
 
 def test_goodnight_rests_on_the_happy_ending() -> None:
-    """With motion off, Grace waves and the snow robot she built is awake."""
-    from art.goodnight import goodnight, goodnight_phone
+    """With motion off, Grace waves, the snow robot she built is awake and the penguins' lantern is in sight."""
+    from art.goodnight import G, PHONE, WIDE, goodnight, goodnight_phone
     from art.theme import WINTER
-    for name, draw in (("desktop", goodnight), ("phone", goodnight_phone)):
+    for name, lay, draw in (("desktop", WIDE, goodnight), ("phone", PHONE, goodnight_phone)):
         svg = draw(WINTER)
         rules = rules_outside_keyframes(svg)
         check(f"goodnight, {name}: says thanks", "Thanks for stopping by!" in svg)
         check(f"goodnight, {name}: her free arm is up", re.search(r"\.arm-l\{transform:rotate\(1\d\d", rules) is not None)
         check(f"goodnight, {name}: she smiles", re.search(r"\.eyes-happy\{opacity:1", rules) is not None and re.search(r"\.eyes-open\{opacity:0", rules) is not None)
         check(f"goodnight, {name}: the robot's eyes are lit", has_class(svg, "lamp") >= 2 and not re.search(r"\.lamp\{[^}]*opacity:0", rules))
+        lead = float(re.search(r"\.march\{transform:translate\(([-\d.]+)px", rules).group(1))
+        pine, her_left = max(x + 0.33 * tall for x, _, tall in lay.pines if x < lay.w / 2), lay.grace[0] - 340 * G
+        check(f"goodnight, {name}: the penguin with the lantern stands clear of the pine and of Grace", pine < lead - 40 and lead + 14 < her_left)
         check(f"goodnight, {name}: cheap to draw, no fights", group_opacity(svg) == [] and overridden(svg) == [] and "<filter" not in svg)
 
 

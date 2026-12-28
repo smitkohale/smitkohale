@@ -39,6 +39,7 @@ class Lay:
     clouds: tuple[float, float]
     far: list
     path: list                                       # the ridge the penguins walk along
+    halt: float                                      # and how far the first of them has come when motion is off
     front: list
     pines: tuple[tuple[float, float, float], ...]    # x, foot, height
     stars: int
@@ -46,12 +47,12 @@ class Lay:
 
 WIDE = Lay(1280, 384, ((WORDS, 70, 154),), 78, (204, 27), False, (1044, 138, 92), (936, 336), (1118, 340), (96, 190),
            [(-20, 268), (180, 250), (420, 264), (680, 244), (900, 258), (1100, 242), (1300, 256)],
-           [(-20, 304), (200, 292), (460, 304), (700, 294), (900, 306), (1100, 300), (1300, 308)],
+           [(-20, 304), (200, 292), (460, 304), (700, 294), (900, 306), (1100, 300), (1300, 308)], 461,
            [(-20, 350), (200, 342), (480, 352), (740, 342), (900, 326), (1060, 322), (1200, 326), (1300, 336)],
            ((18, 352, 104), (1258, 346, 168)), 34)
 PHONE = Lay(640, 600, (("Thanks for", 0, 112), ("stopping by!", 0, 204)), 88, (265, 30), True, (312, 392, 98), (204, 548), (400, 552), (150, 300),
             [(-20, 448), (120, 432), (320, 444), (500, 430), (660, 444)],
-            [(-20, 492), (150, 482), (330, 492), (500, 484), (660, 494)],
+            [(-20, 492), (150, 482), (330, 492), (500, 484), (660, 494)], 102,
             [(-20, 552), (140, 540), (320, 534), (500, 538), (660, 550)],
             ((14, 560, 128), (614, 562, 150)), 26)
 
@@ -65,7 +66,7 @@ def _moon(T: dict, x: float, y: float, r: float) -> str:
 
 def _march(d: Doc, T: dict, lay: Lay, ridge) -> str:
     """Four penguins on their way home, the first with a lantern. They walk behind the next hill."""
-    start, stop, rest = lay.w + 40, -190.0, lay.w * 0.36
+    start, stop, rest = lay.w + 40, -190.0, lay.halt
     at = lambda x: f"transform:translate({f(x)}px,{f(height_at(ridge, min(max(x + 50, 0), lay.w)) + 5)}px)"
     n, seconds = 24, (start - stop) / 24
     d.style(f".march{{{at(rest)};animation:march {f(seconds)}s linear {f(-seconds * (start - rest) / (start - stop))}s infinite}}"
