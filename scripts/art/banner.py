@@ -10,7 +10,7 @@ from .fit import fit
 from .grace import SKATE_SOLE, grace
 from .paper import height_at
 from .penguin import penguin
-from .scenery import aurora, cabin, cracks, peak, rounded, scatter, sliver_d, stars, treeline, twigs
+from .scenery import aurora, cabin, cracks, peak, scatter, sky_sheet, sliver_d, stars, treeline, twigs
 from .snowcap import snow_letters
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
 from .typeset import display, sans
@@ -197,7 +197,7 @@ def hero(T: dict) -> str:
     for line in TAGLINE:
         fit("hero", "a tagline line", text.width(line, 25), TEXT_RIGHT - LEFT)
 
-    s = [rounded(W, H, CORNER) + f' fill="{T["sky"][0]}"/>']
+    s = [sky_sheet(W, 420, CORNER, T["sky"][0])]
     s += [paper.layer(paper.ridge(e, rng, step=16, jitter=0.9), W, 420, c, depth=1, lip=0.08)
           for e, c in zip(SKY, T["sky"][1:])]
     s.append(stars(d, T, 46, (20, 18, W - 20, 270), avoid=[(60, 42, 706, 292)], gap=34))

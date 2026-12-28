@@ -11,8 +11,13 @@ from .paper import height_at
 from .svg import Doc, f, mix, poly_d
 
 
-def rounded(w: float, h: float, r: float) -> str:
-    return f'<rect width="{f(w)}" height="{f(h)}" rx="{f(r)}"'
+def sky_sheet(w: float, bottom: float, r: float, color: str) -> str:
+    """The dark sheet at the very back of a picture w wide, with its top corners rounded, down to
+    `bottom`. Keep that above the picture's rounded bottom corners: under the light snow there it
+    would show as a dark hairline."""
+    k = r * 0.4477
+    return (f'<path class="back" d="M0 {f(bottom)}L0 {f(r)}C0 {f(k)} {f(k)} 0 {f(r)} 0L{f(w - r)} 0C{f(w - k)} 0 {f(w)} {f(k)} {f(w)} {f(r)}'
+            f'L{f(w)} {f(bottom)}Z" fill="{color}"/>')
 
 
 def scatter(rng: random.Random, n: int, region, avoid=(), gap: float = 24.0) -> list[tuple[float, float]]:

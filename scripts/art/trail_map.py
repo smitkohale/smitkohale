@@ -14,7 +14,7 @@ from . import paper
 from .fit import fit
 from .grace import grace
 from .paper import height_at
-from .scenery import cabin, peak, tree_d
+from .scenery import cabin, peak, sky_sheet, tree_d
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
 from .travel import evenly, facing, leaning
 from .typeset import display, sans
@@ -303,7 +303,7 @@ def _station(d: Doc, T: dict, x: float, base: float) -> str:
 def _backdrop(d: Doc, T: dict, w: float, h: float, rng: random.Random, summit: tuple[float, float], fields) -> str:
     """Sunrise behind the mountains, and the snowfields the runs lie on. Each sheet ends a little
     below the edge of the next: paper nobody sees would still have to be painted on every frame."""
-    out = [f'<path class="back" d="M0 110L0 24C0 10.7 10.7 0 24 0L{f(w - 24)} 0C{f(w - 10.7)} 0 {f(w)} 10.7 {f(w)} 24L{f(w)} 110Z" fill="{T["dawn"][0]}"/>']
+    out = [sky_sheet(w, 110, 24, T["dawn"][0])]
     clouds = (40, 82, 124, 164)
     for y, below, c in zip(clouds, clouds[1:] + (250,), T["dawn"][1:]):
         n = round(w / 105)

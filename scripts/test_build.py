@@ -379,6 +379,21 @@ def test_no_dark_edge_under_the_words() -> None:
     check("wide card: the sky stops under the snow", bool(top) and max(top) <= 525 and max(y for _, y in path_points(back.group(1))) <= 400)
 
 
+def test_no_dark_paper_under_the_bottom_corners() -> None:
+    """The sky must end above the rounded bottom corners: under light snow it would show there as
+    a dark hairline on a white page."""
+    from art import banner, goodnight, trail_map
+    from art.theme import WINTER as T
+    from content import TOOLKIT
+    for name, svg in (("banner", banner.hero(T)), ("trail map", trail_map.trail_map(T, TOOLKIT)), ("trail map, phone", trail_map.trail_map_phone(T, TOOLKIT)),
+                      ("goodnight", goodnight.goodnight(T)), ("goodnight, phone", goodnight.goodnight_phone(T))):
+        back = re.search(r'<path class="back" d="([^"]*)"', svg)
+        h = size_of(svg)[1]
+        check(f"{name}: the sky ends above the bottom corners", bool(back) and max(y for _, y in path_points(back.group(1))) <= h - 24)
+        whole = [r for r in re.findall(r'<rect width="[\d.]+" height="([\d.]+)" rx="24" fill="#', svg) if float(r) == h]
+        check(f"{name}: and there is no other full sheet", whole == [])
+
+
 def test_wide_card_has_round_corners() -> None:
     from art import cards
     from art.theme import WINTER as T
@@ -439,6 +454,42 @@ def test_globe_shows_one_project_at_a_time() -> None:
     check("globe: models are away at rest", re.search(r"\.mini\{[^}]*transform:scale\(0\)", rules) is not None)
     check("globe: except the first", re.search(r"\.mini0\{[^}]*transform:scale\(1\)", rules) is not None
           and not re.search(r"\.mini[1-9]\{[^}]*transform:scale\(1\)", rules))
+
+
+def size_of(svg: str) -> tuple[float, float]:
+    w, h = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups()
+    return float(w), float(h)
+
+
+def test_link_signs_hang_side_by_side_on_a_phone() -> None:
+    from art.signs import PLANK, SHOWN, WORDS, link_sign
+    from art.theme import WINTER
+    from content import CHIPS
+    row = 0.0
+    for key, (label, icon) in CHIPS.items():
+        svg = link_sign(WINTER, label, icon)
+        w, h = size_of(svg)
+        row += w * SHOWN / h
+        check(f"sign {key}: says where it leads", re.search(rf"<title[^>]*>{label}</title>", svg) is not None)
+        check(f"sign {key}: sways", "infinite" in rules_outside_keyframes(svg))
+        check(f"sign {key}: cheap to draw, no fights", group_opacity(svg) == [] and overridden(svg) == [] and "<filter" not in svg)
+    check(f"signs: the words are easy to read on the wood", contrast(WINTER[WORDS], WINTER[PLANK]) >= 4.5)
+    check(f"signs: all of them fit in one row on a phone ({row:.0f} px)", row + 2 * 5 <= 358)
+    check("signs: refuse an icon that doesn't exist", raises_value_error(lambda: link_sign(WINTER, "Blog", "feather")))
+
+
+def test_goodnight_rests_on_the_happy_ending() -> None:
+    """With motion off, Grace waves and the snow robot she built is awake."""
+    from art.goodnight import goodnight, goodnight_phone
+    from art.theme import WINTER
+    for name, draw in (("desktop", goodnight), ("phone", goodnight_phone)):
+        svg = draw(WINTER)
+        rules = rules_outside_keyframes(svg)
+        check(f"goodnight, {name}: says thanks", "Thanks for stopping by!" in svg)
+        check(f"goodnight, {name}: her free arm is up", re.search(r"\.arm-l\{transform:rotate\(1\d\d", rules) is not None)
+        check(f"goodnight, {name}: she smiles", re.search(r"\.eyes-happy\{opacity:1", rules) is not None and re.search(r"\.eyes-open\{opacity:0", rules) is not None)
+        check(f"goodnight, {name}: the robot's eyes are lit", has_class(svg, "lamp") >= 2 and not re.search(r"\.lamp\{[^}]*opacity:0", rules))
+        check(f"goodnight, {name}: cheap to draw, no fights", group_opacity(svg) == [] and overridden(svg) == [] and "<filter" not in svg)
 
 
 def test_grace_sits_in_a_bucket_when_motion_is_off():
