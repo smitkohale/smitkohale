@@ -140,7 +140,7 @@ def _phone_words(p: dict, x: float, y: float, w: float):
 def _open(p: dict, w: float, h: float) -> Doc:
     if p["scene"] not in SCENES:
         raise ValueError(f'{p["title"]}: there is no scene called {p["scene"]!r}; there are {", ".join(SCENES)}')
-    draw, story = SCENES[p["scene"]]
+    _, story = SCENES[p["scene"]]
     return Doc(w, h, f'{p["title"]}: {p["kicker"].title()}', f'{" ".join(p["tagline"])} In the picture: {story}',
                seed=sum(map(ord, p["title"])))
 

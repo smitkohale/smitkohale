@@ -3,14 +3,14 @@
 Every outline comes from her 3D build script (assets/brand/mascot/build_grace.py),
 which places each part in the pixels of the master render (1448 x 1086). So the
 coordinates below are master-render pixels and she lines up with the original.
-Parts are grouped so they can move on their own: eyes blink, an arm waves, the
-top strand bounces, the tail wags and the cubes float.
+Parts are grouped so they can move on their own: eyes blink, the top strand of hair
+bounces, the tail wags. A picture can add moves of its own to any of them.
 """
 from __future__ import annotations
 
 import math
 
-from .svg import Doc, f, mix, poly_d, rot, smooth_d
+from .svg import Doc, f, mix, poly_d, smooth_d
 from .svg import pivot as _pivot
 
 # Colours sampled from the master render (see the build script and docs/DESIGN.md).
@@ -23,7 +23,6 @@ C = {
     "glow": "#5fe3e3", "glow_hi": "#b8fbfa", "glow_lo": "#2fc3c4",
 }
 
-NECK = (690, 715)
 SHOULDER_R = (829, 722)
 SHOULDER_L = (553, 722)
 AHOGE_BASE = (690, 330)
@@ -61,32 +60,21 @@ def _ribbon(points, widths):
     return upper, lower
 
 
-def _cube(cx, cy, s, angle, top, left, right):
-    """A small cube seen from slightly above."""
-    h = s / 2
-    top_face = [(0, -h * 1.05), (h * 0.95, -h * 0.5), (0, 0), (-h * 0.95, -h * 0.5)]
-    left_face = [(-h * 0.95, -h * 0.5), (0, 0), (0, h * 1.05), (-h * 0.95, h * 0.55)]
-    right_face = [(0, 0), (h * 0.95, -h * 0.5), (h * 0.95, h * 0.55), (0, h * 1.05)]
-    def place(face):
-        return [(cx + x, cy + y) for x, y in rot(face, angle)]
-    return (_poly(place(left_face), left) + _poly(place(right_face), right) + _poly(place(top_face), top))
-
-
 # ----- parts ---------------------------------------------------------------------------
 
 
-def tail(doc: Doc) -> str:
+def tail() -> str:
     path = [(860, 830), (960, 845), (1060, 845), (1140, 815), (1180, 760), (1186, 688)]
     heights = [150, 160, 160, 140, 118, 92]
     up, lo = _ribbon(path, heights)
-    mid_up, mid_lo = _ribbon(path, [h * 0.1 for h in heights])  # the ridge along the tube
+    ridge, _ = _ribbon(path, [h * 0.1 for h in heights])        # along the top of the tube
     out = []
     for i in range(len(path) - 1):
         last = i == len(path) - 2
         top_col = C["w_top"] if i % 2 == 0 else "#fbf3ec"
         low_col = C["teal"] if last else (C["w_side"] if i % 2 == 0 else "#eadbd0")
-        out.append(_poly([up[i], up[i + 1], mid_up[i + 1], mid_up[i]], top_col))
-        out.append(_poly([mid_up[i], mid_up[i + 1], lo[i + 1], lo[i]], low_col))
+        out.append(_poly([up[i], up[i + 1], ridge[i + 1], ridge[i]], top_col))
+        out.append(_poly([ridge[i], ridge[i + 1], lo[i + 1], lo[i]], low_col))
     # flat end cap, teal like the master
     out.append(_poly([up[-1], lo[-1], (lo[-1][0] - 8, lo[-1][1] - 26), (up[-1][0] + 4, up[-1][1] - 22)], C["teal_lo"]))
     out.append(_plate([(1030, 755), (1098, 690), (1114, 700), (1068, 762)], C["teal"]))
@@ -140,16 +128,6 @@ def arm() -> str:
             + f'<ellipse cx="{f(sx - h - 6)}" cy="{f(sy + 118)}" rx="13" ry="17" fill="{C["black"]}"/>'
             + _rect(sx - h - 11, sy + 102, sx + h + 11, sy + 152, C["black"], 22)
             + _rect(sx - h, sy + 109, sx + h - 4, sy + 117, C["black_hi"], 4))
-
-
-def cubes(doc: Doc, cls_prefix: str = "cube") -> str:
-    glow = doc.radial([(0, C["glow"], 0.55), (1, C["glow"], 0)])
-    out = []
-    for k, (cx, cy, size, angle) in enumerate(((1216, 613, 50, 14), (1241, 690, 36, -10), (1176, 560, 26, 30))):
-        inner = (f'<circle cx="{cx}" cy="{cy}" r="{f(size * 1.25)}" fill="{glow}"/>'
-                 + _cube(cx, cy, size, angle, C["glow_hi"], C["glow"], C["glow_lo"]))
-        out.append(_pivot(cx, cy, f"{cls_prefix} {cls_prefix}{k}", inner))
-    return "".join(out)
 
 
 def eyes() -> str:
@@ -253,26 +231,6 @@ def head_top() -> str:
     return "".join(out)
 
 
-def witch_hat(T: dict) -> str:
-    """A small witch hat for Halloween, tipped to one side, in Grace's own black."""
-    brim_c, brim_rx, brim_ry = (606, 318), 236, 46
-    brim = [(brim_c[0] + brim_rx * math.cos(a), brim_c[1] + brim_ry * math.sin(a))
-            for a in [2 * math.pi * i / 12 for i in range(12)]]
-    brim_top = [p for p in brim if p[1] <= brim_c[1] + 2] + [(brim_c[0] - brim_rx, brim_c[1])]
-    cone_left = [(500, 300), (540, 196), (562, 124), (540, 58), (606, 104), (606, 300)]
-    cone_right = [(606, 300), (606, 104), (540, 58), (620, 112), (660, 196), (712, 298)]
-    band = [(512, 264), (700, 262), (712, 298), (500, 300)]
-    band_hi = [(512, 264), (700, 262), (703, 272), (509, 274)]
-    star = _pivot(540, 58, "charm",
-                  f'<line x1="540" y1="58" x2="540" y2="96" stroke="{T["gold"]}" stroke-width="4"/>'
-                  + _star(540, 108, 16, T["gold"]))
-    return (_poly(brim, C["black"]) + _poly(brim_top, C["black_hi"])
-            + _poly(cone_left, C["black_hi"]) + _poly(cone_right, C["black"])
-            + _poly(band, T["pumpkin"]) + _poly(band_hi, T["pumpkin_light"])
-            + _cube(606, 281, 30, 0, C["glow_hi"], C["glow"], C["glow_lo"])
-            + star)
-
-
 def _fluff_d(points) -> str:
     """A closed outline through `points` (clockwise on screen) whose every stretch bulges
     outwards in a small arc, like the edge of a woolly pompom."""
@@ -312,7 +270,7 @@ def beanie(T: dict) -> str:
 SKATE_SOLE = 976    # where the blades touch the ice, in master pixels
 
 
-def skates() -> str:
+def blades() -> str:
     """Silver blades under both boots."""
     out = []
     for x0, x1 in ((542, 659), (724, 841)):
@@ -328,15 +286,6 @@ SKATE_CSS = """
 @keyframes gbalr{from{transform:rotate(-88deg)}to{transform:rotate(-108deg)}}
 @keyframes gball{from{transform:rotate(104deg)}to{transform:rotate(84deg)}}
 """
-
-
-def _star(cx, cy, r, fill):
-    points = []
-    for i in range(10):
-        a = -math.pi / 2 + i * math.pi / 5
-        rr = r if i % 2 == 0 else r * 0.45
-        points.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    return _poly(points, fill)
 
 
 # ----- assembly -------------------------------------------------------------------------
@@ -359,10 +308,6 @@ GRACE_CSS = """
 @keyframes gopen{0%,62%,82%,100%{opacity:1}63%,81%{opacity:0}}
 .cheek{animation:gcheek 10s ease-in-out infinite}
 @keyframes gcheek{0%,62%,82%,100%{transform:scale(1)}66%,78%{transform:scale(1.35)}}
-.wave{animation:gwave 10s ease-in-out infinite}
-@keyframes gwave{0%,8%,36%,100%{transform:rotate(0deg)}13%{transform:rotate(-142deg)}17%{transform:rotate(-112deg)}21%{transform:rotate(-146deg)}25%{transform:rotate(-114deg)}29%{transform:rotate(-140deg)}33%{transform:rotate(-40deg)}}
-.arm-show{animation:garm 10s infinite}
-@keyframes garm{0%,8%,36%,100%{opacity:0}9%,35%{opacity:1}}
 .ahoge{animation:gahoge 10s ease-in-out infinite}
 @keyframes gahoge{0%,38%,52%,100%{transform:rotate(0deg)}41%{transform:rotate(-16deg)}44%{transform:rotate(11deg)}47%{transform:rotate(-6deg)}50%{transform:rotate(3deg)}}
 .hat{animation:ghat 10s ease-in-out infinite}
@@ -371,53 +316,23 @@ GRACE_CSS = """
 @keyframes gcharm{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
 .tail{animation:gtail 1.9s ease-in-out infinite}
 @keyframes gtail{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
-.cube{animation:gcube 3.4s ease-in-out infinite}
-.cube1{animation-delay:-1.1s;animation-duration:3s}.cube2{animation-delay:-2s;animation-duration:3.8s}
-@keyframes gcube{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-22px) rotate(9deg)}}
-.burst{animation:gburst 10s ease-in-out infinite}
-@keyframes gburst{0%,56%,80%,100%{transform:translate(0,0)}62%{transform:translate(46px,-70px)}70%{transform:translate(30px,-40px)}}
 """
 
 
-HATS = {"witch": witch_hat, "beanie": beanie}
-ARMS = ("wave", "skate")
+def grace(doc: Doc, T: dict, arms_out: bool = False, skates: bool = False) -> str:
+    """Grace in her beanie, animated, in master-render pixels. Place her with a transform.
 
-
-def grace(doc: Doc, T: dict, hat: str | bool | None = "witch", arm: str | None = "wave", cubes: bool = True,
-          skates: bool = False) -> str:
-    """Grace in master-render pixels, animated. Place her with a transform.
-
-    hat: "witch", "beanie" or None (True and False mean "witch" and None).
-    arm: "wave" (waves every 10 s), "skate" (both arms out to the sides) or None.
+    arms_out: both arms out to the sides, to balance or to wave with.
     skates: blades under her boots; she then stands on y = SKATE_SOLE."""
-    hat = {True: "witch", False: None}.get(hat, hat) if isinstance(hat, bool) else hat
-    if hat is not None and hat not in HATS:
-        raise ValueError(f"Grace has no {hat!r} hat; she has {', '.join(HATS)} or none")
-    if arm is not None and arm not in ARMS:
-        raise ValueError(f"Grace's arm can't {arm!r}; it can {', '.join(ARMS)} or stay down")
     doc.once("grace", GRACE_CSS)
     doc.define('<clipPath id="gface"><rect x="482" y="335" width="420" height="380" rx="16"/></clipPath>')
     sole = SKATE_SOLE + 4 if skates else 958
     shadow = _pivot(690, sole, "g-shadow", f'<ellipse cx="690" cy="{sole}" rx="250" ry="26" fill="#000" opacity=".28"/>')
-    body_group = (
-        _pivot(*TAIL_BASE, "tail", tail(doc)) + scarf_tail() + (_skates() if skates else "") + legs() + body() + scarf()
-    )
-    head = (head_back() + _pivot(*AHOGE_BASE, "ahoge", ahoge()) + bow() + head_front()
-            + cheeks() + eyes() + head_top() + clip())
-    if hat:
-        head += _pivot(606, 318, "hat", HATS[hat](T))
-    hand = ""
-    if arm == "wave":
-        hand = f'<g class="arm-show">{_pivot(*SHOULDER_R, "wave", arm_())}</g>'
-    elif arm == "skate":
+    out = _pivot(*TAIL_BASE, "tail", tail()) + scarf_tail() + (blades() if skates else "") + legs() + body() + scarf()
+    out += head_back() + _pivot(*AHOGE_BASE, "ahoge", ahoge()) + bow() + head_front() + cheeks() + eyes() + head_top() + clip()
+    out += _pivot(606, 318, "hat", beanie(T))
+    if arms_out:
         doc.once("skate", SKATE_CSS)
-        mirrored = f'<g transform="translate({2 * 691} 0) scale(-1 1)">{arm_()}</g>'
-        hand = _pivot(*SHOULDER_L, "arm-l", mirrored) + _pivot(*SHOULDER_R, "arm-r", arm_())
-    floating = f'<g class="burst">{_cubes(doc)}</g>' if cubes else ""
-    return (shadow + '<g class="g-hop"><g class="g-bob">'
-            + body_group + head + hand + floating + "</g></g>")
-
-
-arm_ = arm
-_skates = skates
-_cubes = cubes
+        mirrored = f'<g transform="translate({2 * 691} 0) scale(-1 1)">{arm()}</g>'
+        out += _pivot(*SHOULDER_L, "arm-l", mirrored) + _pivot(*SHOULDER_R, "arm-r", arm())
+    return f'{shadow}<g class="g-hop"><g class="g-bob">{out}</g></g>'

@@ -1,14 +1,12 @@
-"""Draws the profile artwork and writes the profile pages.
+"""Draws the profile artwork and writes the profile page, README.md.
 
-    python scripts/build.py                  # every theme, every file, every page
-    python scripts/build.py --theme aero     # one theme
-    python scripts/build.py --only card      # just the files whose name contains "card"
+    python scripts/build.py                  # every picture and the page
+    python scripts/build.py --only card      # just the pictures whose name contains "card"
 
-Art goes to assets/art/<theme>/, which holds only drawn art: a build without --only deletes the
-files there that it no longer draws. Each theme with artwork also gets its page, written from the
-template scripts/page-template.md: README.md (Halloween, the profile itself) and aero.md (Frutiger Aero).
-Grace's button on each page leads to the other one. Check the result with scripts/check.py, and test
-the build itself with scripts/test_build.py.
+The pictures go to assets/art/winter/, which holds only drawn art: a build without --only deletes
+the files there that it no longer draws. The page is the template scripts/page-template.md with a
+picture in place of each ${name}. Check the result with scripts/check.py, and test the build
+itself with scripts/test_build.py.
 
 Needs Python 3.10+ and fontTools (pip install fonttools).
 """
@@ -18,84 +16,92 @@ import argparse
 import re
 import sys
 import time
+from html import escape
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
-from types import SimpleNamespace  # noqa: E402
+from art.banner import hero, hero_phone  # noqa: E402
+from art.cards import phone_card, project_card, wide_card  # noqa: E402
+from art.goodnight import goodnight, goodnight_phone  # noqa: E402
+from art.headings import heading  # noqa: E402
+from art.signs import SHOWN, link_sign  # noqa: E402
+from art.theme import WINTER  # noqa: E402
+from art.trail_map import trail_map, trail_map_phone  # noqa: E402
+from content import ALSO_BUILT, FOOTER_ALT, HEADINGS, HERO_ALT, PROJECTS, SIGNS, TOOLKIT  # noqa: E402
 
-from art import aero_scenes  # noqa: E402
-from art.button import theme_button  # noqa: E402
-from art.hero import hero  # noqa: E402
-from art.panels import contact_chip, footer, heading, project_card, toolkit, wide_card  # noqa: E402
-from art.theme import THEMES  # noqa: E402
-from content import ALSO_BUILT, CHIPS, HEADINGS, PROJECTS, TOOLKIT  # noqa: E402
+THEME = WINTER
+ART = f"assets/art/{THEME['name']}"
 
-PROFILE = "https://github.com/smitkohale"
-COUNTER = ('<p align="center">\n'
-           '  <img src="https://komarev.com/ghpvc/?username=smitkohale&label=profile%20visits'
-           '&color=ff7a1a&style=flat-square" alt="Profile visits">\n'
-           '</p>\n')
-HERO_ALT = ("Smit Kohale: Data Analyst, Data Engineer, Applied ML. "
-            "I turn messy, real-world data into systems that catch what people miss.")
-
-# One page per theme. Only the profile page carries the visit counter, so views of the
-# Aero page don't inflate it.
-PAGES = {
-    "halloween": {
-        "file": "README.md",
-        "switch": "https://github.com/smitkohale/smitkohale/blob/main/aero.md",
-        "counter": True,
-        "hero_alt": HERO_ALT,
-        "button_alt": "Grace, a small robot in a witch hat, waving next to a speech bubble: "
-                      "click me to change the theme",
-        "footer_alt": "Thanks for stopping by! A row of glowing jack-o'-lanterns on a hill under the stars.",
-    },
-    "aero": {
-        "file": "aero.md",
-        "switch": PROFILE,
-        "counter": False,
-        "hero_alt": HERO_ALT,
-        "button_alt": "Grace, a small robot, waving next to a glossy blue button: click me to change the theme",
-        "footer_alt": "Thanks for stopping by! Bubbles and fish in a sunlit lagoon.",
-    },
-}
+# GitHub gives a profile README 846 px on a wide screen, 831 px on a 1280 px laptop, about 380 to
+# 515 px on a tablet and 309 px on a phone. Two cards fit side by side on the first two.
+CARD_PX = 408
+PAIR_PX = 2 * CARD_PX + 12               # two cards and the gap between them
+NARROW = "(max-width: 900px)"            # these screens get the phone art
 
 
-# Each theme draws the same set of files with the same functions, from its own module.
-DRAWERS = {
-    "halloween": SimpleNamespace(hero=hero, theme_button=theme_button, toolkit=toolkit, footer=footer, wide_card=wide_card,
-                                 project_card=project_card, heading=heading, contact_chip=contact_chip),
-    "aero": aero_scenes,
-}
-
-
-def artwork(name: str) -> dict:
-    """File name -> function that draws it, for one theme (empty while a theme has no artwork)."""
-    m = DRAWERS.get(name)
-    if m is None:
-        return {}
-    T = THEMES[name]
+def artwork() -> dict:
+    """File name -> function that draws it."""
+    T = THEME
     files = {
-        "hero.svg": lambda: m.hero(T),
-        "theme-button.svg": lambda: m.theme_button(T),
-        "toolkit.svg": lambda: m.toolkit(T, TOOLKIT),
-        "footer.svg": lambda: m.footer(T),
-        f"card-{ALSO_BUILT['slug']}.svg": lambda: m.wide_card(T, ALSO_BUILT),
+        "hero.svg": lambda: hero(T),
+        "hero-phone.svg": lambda: hero_phone(T),
+        "toolkit.svg": lambda: trail_map(T, TOOLKIT),
+        "toolkit-phone.svg": lambda: trail_map_phone(T, TOOLKIT),
+        "footer.svg": lambda: goodnight(T),
+        "footer-phone.svg": lambda: goodnight_phone(T),
     }
-    for p in PROJECTS:
-        files[f"card-{p['slug']}.svg"] = lambda p=p: m.project_card(T, p)
-    for key, (title, motif) in HEADINGS.items():
+    for p in PROJECTS + [ALSO_BUILT]:
+        draw = wide_card if p is ALSO_BUILT else project_card
+        files[f"card-{p['slug']}.svg"] = lambda p=p, draw=draw: draw(T, p)
+        files[f"card-{p['slug']}-phone.svg"] = lambda p=p: phone_card(T, p)
+    for key, (title, scene) in HEADINGS.items():
         for mode in ("dark", "light"):
-            files[f"h-{key}-{mode}.svg"] = lambda title=title, motif=motif, mode=mode: m.heading(T, title, mode, motif)
-    for key, (label, icon_name) in CHIPS.items():
-        files[f"chip-{key}.svg"] = lambda label=label, icon_name=icon_name: m.contact_chip(T, label, icon_name)
+            files[f"h-{key}-{mode}.svg"] = lambda title=title, scene=scene, mode=mode: heading(T, title, mode, scene)
+    for key, (label, icon_name) in SIGNS.items():
+        files[f"sign-{key}.svg"] = lambda label=label, icon_name=icon_name: link_sign(T, label, icon_name)
     return files
 
 
-PLACEHOLDER = re.compile(r"\$\{(\w+)\}")
+# ----- the page ---------------------------------------------------------------------------------
+
+
+def _img(name: str, alt: str, size: str) -> str:
+    return f'<img src="{ART}/{name}.svg" {size} alt="{escape(alt)}">'
+
+
+def _with_phone(name: str, alt: str, size: str) -> str:
+    """A picture with its phone version for narrow screens. That source must not mention a colour
+    scheme too: GitHub rewrites those sources for visitors who have picked a theme."""
+    return f'<picture><source media="{NARROW}" srcset="{ART}/{name}-phone.svg">{_img(name, alt, size)}</picture>'
+
+
+def _heading(key: str) -> str:
+    """A real heading whose words are a picture, one for dark pages and one for light ones."""
+    sources = "".join(f'  <source media="(prefers-color-scheme: {mode})" srcset="{ART}/h-{key}-{mode}.svg">\n' for mode in ("dark", "light"))
+    shown = _img(f"h-{key}-light", HEADINGS[key][0], 'width="600"')
+    return f"<h3><picture>\n{sources}  {shown}\n</picture></h3>"
+
+
+def pictures() -> dict[str, str]:
+    """What stands in the template for each ${name}: the HTML that shows that picture."""
+    full = 'width="100%"'
+    tools = " ".join(f"{group}: {', '.join(names)}." for group, names in TOOLKIT)
+    out = {
+        "hero": _with_phone("hero", HERO_ALT, full),
+        "toolkit": _with_phone("toolkit", f"A ski-trail map of the tools I use. {tools}", full),
+        "footer": _with_phone("footer", FOOTER_ALT, full),
+    }
+    out |= {f"h-{key}": _heading(key) for key in HEADINGS}
+    out |= {f"sign-{key}": _img(f"sign-{key}", label, f'height="{SHOWN}"') for key, (label, _) in SIGNS.items()}
+    out |= {f"card-{p['slug']}": _with_phone(f"card-{p['slug']}", p["alt"], f'width="{CARD_PX}"') for p in PROJECTS}
+    out[f"card-{ALSO_BUILT['slug']}"] = _with_phone(f"card-{ALSO_BUILT['slug']}", ALSO_BUILT["alt"], f'width="{PAIR_PX}"')
+    return out
+
+
+PLACEHOLDER = re.compile(r"\$\{([\w-]+)\}")
 
 
 def render_page(template: str, values: dict) -> str:
@@ -108,49 +114,37 @@ def render_page(template: str, values: dict) -> str:
     return PLACEHOLDER.sub(fill, template)
 
 
+def page() -> str:
+    return render_page((HERE / "page-template.md").read_text(encoding="utf-8"), pictures()).rstrip() + "\n"
+
+
 def stale(folder: Path, keep) -> list[Path]:
     """Art in `folder` that the build no longer draws (say, the card of a project removed from content.py)."""
     return sorted(p for p in folder.glob("*.svg") if p.name not in keep)
 
 
-def write_page(name: str) -> Path:
-    page = PAGES[name]
-    text = render_page((HERE / "page-template.md").read_text(encoding="utf-8"), {
-        "art": f"assets/art/{name}", "switch": page["switch"], "counter": COUNTER if page["counter"] else "",
-        "hero_alt": page["hero_alt"], "button_alt": page["button_alt"], "footer_alt": page["footer_alt"]})
-    out = ROOT / page["file"]
-    out.write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
-    return out
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--theme", choices=sorted(THEMES), help="build one theme (default: all of them)")
-    parser.add_argument("--only", help="only draw files whose name contains this")
+    parser.add_argument("--only", help="only draw pictures whose name contains this")
     args = parser.parse_args()
 
-    total = 0
-    for name in [args.theme] if args.theme else sorted(THEMES):
-        files = artwork(name)
-        if not files:
+    out, files, total = ROOT / ART, artwork(), 0
+    out.mkdir(parents=True, exist_ok=True)
+    for name, draw in files.items():
+        if args.only and args.only not in name:
             continue
-        out = ROOT / "assets" / "art" / name
-        out.mkdir(parents=True, exist_ok=True)
-        for fname, draw in files.items():
-            if args.only and args.only not in fname:
-                continue
-            start = time.time()
-            svg = draw()
-            (out / fname).write_text(svg, encoding="utf-8", newline="\n")
-            size = len(svg.encode())
-            total += size
-            print(f"{name + '/' + fname:44s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
-        if not args.only:
-            for old in stale(out, files):
-                old.unlink()
-                print(f"{name + '/' + old.name:44s} removed: no longer drawn")
-        print(f"{'page':44s} {write_page(name).name}")
-    print(f"{'total':44s} {total / 1024:7.1f} KB")
+        start = time.time()
+        svg = draw()
+        (out / name).write_text(svg, encoding="utf-8", newline="\n")
+        size = len(svg.encode())
+        total += size
+        print(f"{name:44s} {size / 1024:7.1f} KB  {time.time() - start:5.2f}s")
+    if not args.only:
+        for old in stale(out, files):
+            old.unlink()
+            print(f"{old.name:44s} removed: no longer drawn")
+    (ROOT / "README.md").write_text(page(), encoding="utf-8", newline="\n")
+    print(f"{'total':44s} {total / 1024:7.1f} KB, and README.md")
 
 
 if __name__ == "__main__":

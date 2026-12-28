@@ -15,7 +15,7 @@ import struct
 import zlib
 from functools import lru_cache
 
-from .svg import Doc, f, mix, poly_d, smooth_d
+from .svg import Doc, f, mix, poly_d
 
 INK = "#0a1024"
 
@@ -175,30 +175,6 @@ def grain(d: Doc, w: float, h: float, strength: float = 0.5, corner: float = 0.0
 # ----- small things --------------------------------------------------------------------------
 
 
-def star_d(cx: float, cy: float, r: float, inner: float = 0.45) -> str:
-    """A five-pointed star, point up."""
-    pts = []
-    for i in range(10):
-        a = -math.pi / 2 + i * math.pi / 5
-        rr = r if i % 2 == 0 else r * inner
-        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    return poly_d(pts)
-
-
-def folded_star(cx: float, cy: float, r: float, light: str, dark: str, inner: float = 0.42) -> str:
-    """A star folded from paper, point up: each point has a lit half and a shaded half,
-    creased down the middle."""
-    tips, valleys = [], []
-    for i in range(5):
-        a = -math.pi / 2 + i * 2 * math.pi / 5
-        tips.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-        b = a + math.pi / 5
-        valleys.append((cx + r * inner * math.cos(b), cy + r * inner * math.sin(b)))
-    lit = "".join(poly_d([(cx, cy), valleys[i - 1], tips[i]]) for i in range(5))
-    shade = "".join(poly_d([(cx, cy), tips[i], valleys[i]]) for i in range(5))
-    return f'<path d="{lit}" fill="{light}"/><path d="{shade}" fill="{dark}"/>'
-
-
 def pine_tiers(base: float, h: float) -> list[tuple[float, float, float]]:
     """(tip, bottom, half width) of each tier of a pine `h` tall standing on `base`."""
     top, foot = base - h, base - h * 0.09
@@ -216,19 +192,13 @@ def pine_outline_d(x: float, base: float, h: float) -> str:
     """A pine's outline, close enough to cast its shadow."""
     tiers = pine_tiers(base, h)
     right = []
-    for i, (tip, bottom, half) in enumerate(tiers):
+    for i, (_, bottom, half) in enumerate(tiers):
         right.append((x + half, bottom))
         if i + 1 < len(tiers):
             ntip, nbottom, nhalf = tiers[i + 1]
             right.append((x + nhalf * (bottom - ntip) / (nbottom - ntip) * 0.9, bottom - 2))
     trunk = [(x + h * 0.035, base), (x - h * 0.035, base)]
     return poly_d([(x, tiers[0][0])] + right + trunk + [(2 * x - px, py) for px, py in reversed(right)])
-
-
-def pine_half_width(base: float, h: float, y: float) -> float:
-    """How far a pine's branches reach either side of its trunk at height `y`."""
-    return max([half * (y - tip) / (bottom - tip) for tip, bottom, half in pine_tiers(base, h) if tip <= y <= bottom],
-               default=0.0)
 
 
 def pine(d: Doc, T: dict, x: float, base: float, h: float, *, snow: bool | str = True, light: str = "right",

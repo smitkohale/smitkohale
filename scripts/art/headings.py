@@ -112,8 +112,8 @@ def _climb(d: Doc, T: dict) -> str:
                 f'<path d="{poly_d(cap_lit)}" fill="{T["snow"]}"/><path d="{poly_d(cap_shade)}" fill="{T["snow_mid"]}"/>')
 
     n = 40
-    way = facing(ROUTE, n)
-    end = way[-1].split(" scale")[0] + " scale(1,1)"
+    way = facing(ROUTE, n, starts, arrives)
+    end = way[-1][1].split(" scale")[0] + " scale(1,1)"
     gone = lambda css: css.split(" scale")[0] + " scale(0,0)"
     x, y = ROUTE[-1]
     up = lambda h: f"transform:translate({f(x)}px,{f(y - h)}px) scale(1,1)"
@@ -121,8 +121,7 @@ def _climb(d: Doc, T: dict) -> str:
     slide = [(13.0 + 0.24 * k, css) for k, css in enumerate(down)]
     cheers = [(arrives + 0.7 + 0.5 * k, up(0 if k % 2 == 0 else 8)) for k in range(5)]
     d.style(f".climber{{{end};animation:climber {f(loop)}s linear infinite}}"
-            + keyframes("climber", loop, [(0, gone(way[0])), (starts, way[0])] + [(starts + (arrives - starts) * k / n, css) for k, css in enumerate(way)][1:-1]
-                        + [(arrives, end)] + cheers + [(12.7, end)] + slide + [(slide[-1][0] + 0.2, gone(down[-1])), (loop, gone(down[-1]))])
+            + keyframes("climber", loop, [(0, gone(way[0][1]))] + way[:-1] + [(arrives, end)] + cheers + [(12.7, end)] + slide + [(slide[-1][0] + 0.2, gone(down[-1])), (loop, gone(down[-1]))])
             + ".trudge{animation:trudge .56s ease-in-out infinite}@keyframes trudge{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-1.6px) rotate(3deg)}}"
             # each footprint shows as the climber passes and is snowed in later
             + ".print{animation:print " + f(loop) + "s linear infinite}@keyframes print{0%{opacity:0}1%{opacity:1}42%{opacity:1}56%{opacity:0}100%{opacity:0}}"

@@ -1,7 +1,6 @@
 """Small helpers for writing compact, hand-tuned SVG documents."""
 from __future__ import annotations
 
-import math
 import random
 from html import escape
 
@@ -76,12 +75,6 @@ def mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(lerp(x, y, t)):02x}" for x, y in zip(ra, rb))
 
 
-def rot(points, angle_deg: float, cx: float = 0, cy: float = 0):
-    a = math.radians(angle_deg)
-    c, s = math.cos(a), math.sin(a)
-    return [(cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c) for x, y in points]
-
-
 class Doc:
     """One SVG file: collects defs, glyph outlines, CSS and body markup."""
 
@@ -128,22 +121,6 @@ class Doc:
             self.define(build(gid))
         return self._shared[key]
 
-    def linear(self, stops, x1=0, y1=0, x2=0, y2=1, units: str | None = None, base: str = "lg") -> str:
-        """Adds a linear gradient; stops are (offset, colour[, opacity]). Returns url(#id)."""
-        gid = self.uid(base)
-        u = f' gradientUnits="{units}"' if units else ""
-        self.define(f'<linearGradient id="{gid}" x1="{f(x1, 3)}" y1="{f(y1, 3)}" x2="{f(x2, 3)}" y2="{f(y2, 3)}"{u}>'
-                    + "".join(_stop(s) for s in stops) + "</linearGradient>")
-        return f"url(#{gid})"
-
-    def radial(self, stops, cx=0.5, cy=0.5, r=0.5, fx=None, fy=None, units: str | None = None, base: str = "rg") -> str:
-        gid = self.uid(base)
-        u = f' gradientUnits="{units}"' if units else ""
-        foc = f' fx="{f(fx, 3)}" fy="{f(fy, 3)}"' if fx is not None else ""
-        self.define(f'<radialGradient id="{gid}" cx="{f(cx, 3)}" cy="{f(cy, 3)}" r="{f(r, 3)}"{foc}{u}>'
-                    + "".join(_stop(s) for s in stops) + "</radialGradient>")
-        return f"url(#{gid})"
-
     def render(self) -> str:
         head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{f(self.w)}" height="{f(self.h)}" '
                 f'viewBox="0 0 {f(self.w)} {f(self.h)}" role="img" aria-labelledby="title" fill="none">')
@@ -157,9 +134,3 @@ class Doc:
         out.extend(self.body)
         out.append("</svg>")
         return "\n".join(out) + "\n"
-
-
-def _stop(s) -> str:
-    off, col, *op = s
-    o = f' stop-opacity="{f(op[0], 3)}"' if op and op[0] != 1 else ""
-    return f'<stop offset="{f(off, 3)}" stop-color="{col}"{o}/>'

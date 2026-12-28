@@ -171,14 +171,58 @@ def test_lighthouse_finds_the_duplicate_bill() -> None:
 
 
 def test_template_keeps_a_literal_dollar_sign() -> None:
-    page = build.render_page("Costs $5, or $$ for two, $name. ${art}/hero.svg", {"art": "assets/art/aero"})
-    check("template: a literal $ is kept and ${art} is filled",
-          page == "Costs $5, or $$ for two, $name. assets/art/aero/hero.svg")
+    page = build.render_page("Costs $5, or $$ for two, $name. ${card-one}", {"card-one": "<img>"})
+    check("template: a literal $ is kept and ${card-one} is filled", page == "Costs $5, or $$ for two, $name. <img>")
     try:
         build.render_page("${nope}", {"art": "x"})
         check("template: an unknown ${placeholder} stops the build", False)
     except ValueError as e:
         check("template: an unknown ${placeholder} stops the build", "nope" in str(e))
+
+
+def test_page_shows_exactly_the_art_that_is_drawn() -> None:
+    page = build.page()
+    shown = re.findall(r'(?:src|srcset)="assets/art/winter/([^"]+)"', page)
+    check("page: every picture is drawn, and every drawing is on the page", set(shown) == set(build.artwork()))
+    check("page: no picture from anywhere else in the repo", len(re.findall(r'(?:src|srcset)="assets/', page)) == len(shown))
+
+
+def test_page_can_be_read_without_its_pictures() -> None:
+    from content import HEADINGS, TOOLKIT
+    page = build.page()
+    images = re.findall(r"<img\b[^>]*>", page)
+    check("page: every picture has a description", len(images) > 10 and all(re.search(r' alt="[^"]{5,}"', tag) for tag in images))
+    for key, (title, _) in HEADINGS.items():
+        check(f"page: {title!r} is a real heading", re.search(rf'<h3>(?:(?!</h3>).)*h-{key}-dark(?:(?!</h3>).)* alt="{title}"', page, re.S) is not None)
+    trail_map = re.search(r'toolkit\.svg"[^>]* alt="([^"]*)"', page)
+    check("page: the trail map's description names every tool", bool(trail_map) and all(tool in trail_map.group(1) for _, tools in TOOLKIT for tool in tools))
+
+
+def test_narrow_screens_get_the_phone_art() -> None:
+    sources = dict(reversed(pair) for pair in re.findall(r'<source media="([^"]*)" srcset="assets/art/winter/([^"]*)"', build.page()))
+    phone = {name for name in build.artwork() if name.endswith("-phone.svg")}
+    check("page: there is phone art for the banner, the map, the footer and every project", len(phone) == 3 + len(PROJECTS) + 1)
+    check("page: narrow screens get it", all("width" in sources[name] for name in phone))
+    check("page: nothing else is chosen by width", {name for name, media in sources.items() if "width" in media} == phone)
+
+
+def test_two_cards_fit_side_by_side_on_a_laptop() -> None:
+    gap = 3 * 0.29 * 14          # three spaces of 14 px text, in the widest of GitHub's fonts
+    check("page: two cards and the gap between them fit the column", 2 * build.CARD_PX + gap <= LAPTOP_PX)
+
+
+def test_checker_finds_mistakes_on_the_page() -> None:
+    import check as checker
+    good = '<img src="assets/art/a.svg" alt="A"><source media="(max-width: 9px)" srcset="assets/art/b.svg">'
+    both = {"assets/art/a.svg", "assets/art/b.svg"}
+    check("checker: has nothing to say about a good page", checker.check_page(good, both) == [])
+    found = lambda text, drawn, word: any(word in problem for problem in checker.check_page(text, drawn))
+    check("checker: finds a missing picture", found(good, {"assets/art/a.svg"}, "b.svg does not exist"))
+    check("checker: finds art that nobody sees", found(good, both | {"assets/art/c.svg"}, "c.svg is not on the page"))
+    check("checker: finds a picture without a description", found(good.replace(' alt="A"', ""), both, "no description"))
+    check("checker: finds an empty description", found(good.replace('"A"', '""'), both, "no description"))
+    check("checker: finds a source that mixes width and colour scheme",
+          found(good.replace("(max-width: 9px)", "(max-width: 9px) and (prefers-color-scheme: dark)"), both, "mixes"))
 
 
 def test_build_finds_art_it_no_longer_draws() -> None:
@@ -226,12 +270,6 @@ def test_grain_is_a_pattern_not_a_filter() -> None:
     check("grain: uses no filter", "<filter" not in defs)
 
 
-def test_star_has_ten_corners() -> None:
-    from art import paper
-    d = paper.star_d(50, 50, 20)
-    check("star: ten corners", d.startswith("M") and d.endswith("Z") and d.count("L") + 1 == 10)
-
-
 def test_snow_rests_across_the_scene() -> None:
     from art import paper
     d = Doc(400, 200, "t")
@@ -239,18 +277,6 @@ def test_snow_rests_across_the_scene() -> None:
     check("snow: one resting place per flake", len(ys) == 12)
     check("snow: flakes rest inside the scene", all(0 <= y <= 200 for y in ys))
     check("snow: flakes are spread out, not on one line", len({round(y) for y in ys}) > 6)
-
-
-def test_folded_star_has_light_and_dark_facets() -> None:
-    from art import paper
-    out = paper.folded_star(0, 0, 10, "#fff000", "#000fff")
-    light = re.search(r'<path d="([^"]*)" fill="#fff000"', out)
-    dark = re.search(r'<path d="([^"]*)" fill="#000fff"', out)
-    check("folded star: five light facets", bool(light) and light.group(1).count("M") == 5)
-    check("folded star: five dark facets", bool(dark) and dark.group(1).count("M") == 5)
-
-
-# ----- winter: snow on letters, the skating path, Grace on skates ----------------------------
 
 
 def raises_value_error(call) -> bool:
@@ -311,6 +337,9 @@ def test_layer_casts_its_shadow_upwards() -> None:
     check("layer: the sheet reaches the bottom", bool(fill) and max(y for _, y in path_points(fill.group(1))) >= 80)
 
 
+# ----- snow on letters, the skating path, Grace -----------------------------------------
+
+
 def test_snow_sits_on_the_letters() -> None:
     from art import snowcap
     from art.typeset import display
@@ -341,17 +370,14 @@ def test_skate_path_keeps_time_with_its_line() -> None:
     check("skating: the word lies flat on the ice", (max(ys) - min(ys)) < 0.2 * (max(xs) - min(xs)))
 
 
-def test_grace_skates() -> None:
+def test_grace_dresses_for_the_picture() -> None:
     from art.grace import grace
     from art.theme import WINTER as T
-    d = Doc(10, 10, "t")
-    out = grace(d, T, hat="beanie", arm="skate", cubes=False, skates=True)
-    bare = grace(Doc(10, 10, "t"), T, hat=None, arm=None, cubes=False)
-    check("grace: a mustard beanie with a pompom", T["mustard"] in out and T["mustard"] not in bare and 'class="hat"' in out)
-    check("grace: both arms are out", 'class="arm-r"' in out and 'class="arm-l"' in out)
-    check("grace: skates only when asked", 'class="skates"' in out and 'class="skates"' not in bare)
-    check("grace: refuses an unknown arm", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, hat=None, arm="juggle")))
-    check("grace: refuses an unknown hat", raises_value_error(lambda: grace(Doc(10, 10, "t"), T, hat="crown")))
+    plain, skating = grace(Doc(10, 10, "t"), T), grace(Doc(10, 10, "t"), T, arms_out=True, skates=True)
+    check("grace: always in her mustard beanie", all('class="hat"' in out and T["mustard"] in out for out in (plain, skating)))
+    check("grace: both arms are out, only when asked",
+          all(f'class="{arm}"' in skating and f'class="{arm}"' not in plain for arm in ("arm-l", "arm-r")))
+    check("grace: skates only when asked", 'class="skates"' in skating and 'class="skates"' not in plain)
 
 
 # ----- the banner ------------------------------------------------------------------------
@@ -549,9 +575,9 @@ def size_of(svg: str) -> tuple[float, float]:
 def test_link_signs_hang_side_by_side_on_a_phone() -> None:
     from art.signs import PLANK, SHOWN, SIZE, WORDS, link_sign
     from art.theme import WINTER
-    from content import CHIPS
+    from content import SIGNS
     row = 0.0
-    for key, (label, icon) in CHIPS.items():
+    for key, (label, icon) in SIGNS.items():
         svg = link_sign(WINTER, label, icon)
         w, h = size_of(svg)
         row += w * SHOWN / h
@@ -611,6 +637,38 @@ def test_trail_map_has_a_sign_for_every_tool() -> None:
         check(f"trail map, {name}: no two signs touch {clash}", clash == [])
         check(f"trail map, {name}: every sign is inside the picture",
               all(a >= 10 and b >= 0 and c <= plan.w - 10 and e <= plan.h - 40 for a, b, c, e, _ in boxes))
+
+
+def test_turning_round_takes_a_moment() -> None:
+    """Paper skiers turn by flipping over; halfway through they are as thin as paper."""
+    from art.travel import facing
+    frames = facing([(0, 0), (100, 50), (0, 100), (100, 150)], 12, 3.0, 27.0)
+    times = [t for t, _ in frames]
+    way = [tuple(map(float, re.match(r"transform:translate\((\S+)px,(\S+)px\) scale\((\S+),(\S+)\)$", css).groups())) for _, css in frames]
+    check("turning: starts and ends on time, in order", times[0] == 3.0 and times[-1] == 27.0 and times == sorted(times))
+    flips = [b - a for a, b, p, q in zip(times, times[1:], way, way[1:]) if p[2] != q[2]]
+    check("turning: twice on this way", len(flips) == 2)
+    check("turning: done in a moment", all(0 < flip <= 0.2 for flip in flips))
+    check("turning: never leaves the way", all(0 <= x <= 100 and abs(sx) == sy == 1 for x, y, sx, sy in way)
+          and all(a[1] < b[1] for a, b in zip(way, way[1:])))
+
+
+def test_skiers_never_cover_a_word() -> None:
+    """They pass in front of the signs, so the words have to stay clear of the runs. (Gates are
+    in front of the skiers.)"""
+    from art import trail_map
+    from content import TOOLKIT
+    half, tall = 17, 49                                    # a skier around the skis
+    for name, layout in (("desktop", trail_map.wide_layout), ("phone", trail_map.phone_layout)):
+        plan = layout(TOOLKIT)
+        words = [(s.x + trail_map.PAD, s.y + 11, s.x + s.w - trail_map.PAD, s.y + 28, s.text) for s in plan.signs]
+        covered = set()
+        for run in plan.runs:
+            for (ax, ay), (bx, by) in zip(run, run[1:]):
+                for k in range(8):
+                    x, y = ax + (bx - ax) * k / 8, ay + (by - ay) * k / 8
+                    covered |= {text for a, b, c, e, text in words if a < x + half and x - half < c and b < y and y - tall < e}
+        check(f"trail map, {name}: no skier covers {covered or 'a word'}", covered == set())
 
 
 def test_trail_map_says_when_it_is_full() -> None:

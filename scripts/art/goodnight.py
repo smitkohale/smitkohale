@@ -146,7 +146,7 @@ def _picture(T: dict, lay: Lay, seed: int) -> str:
     d = Doc(lay.w, lay.h, WORDS, "A winter night under a big moon. Grace, Smit's robot, waves goodnight beside a robot she built from snow, with a "
             "bucket for a hat and branches for arms. She hops, its eyes light up and it waves back. Penguins walk home with a lantern.", seed=seed)
     rng, w, h = d.rng, lay.w, lay.h
-    girl = grace(d, T, hat="beanie", arm="skate", cubes=False)      # first: what she rests on comes after her everyday moves
+    girl = grace(d, T, arms_out=True)      # first: what she rests on comes after her everyday moves
     arm = lambda a: f"transform:rotate({a}deg)"
     swing = lambda t0, n: [(t0 + 0.4 * k, arm(140 if k % 2 == 0 else 100)) for k in range(n)]
     d.style(".eyes-happy{opacity:1}.eyes-open{opacity:0}"

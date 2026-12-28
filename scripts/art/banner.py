@@ -14,7 +14,7 @@ from .fit import fit
 from .grace import SKATE_SOLE, grace
 from .paper import height_at
 from .penguin import penguin
-from .scenery import aurora, cabin, cracks, peak, scatter, sky_sheet, sliver_d, stars, treeline, twigs
+from .scenery import aurora, cabin, cracks, peak, sky_sheet, sliver_d, stars, treeline, twigs
 from .snowcap import snow_letters
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
 from .typeset import display, sans
@@ -184,7 +184,7 @@ def _hello(d: Doc, T: dict, run: skating.Run) -> str:
 
 def _skater(d: Doc, T: dict, lay: Lay, run: skating.Run) -> str:
     """Grace on skates. The moving group's origin is the point where her blades touch the ice."""
-    body = grace(d, T, hat="beanie", arm="skate", cubes=False, skates=True)   # first: the story's CSS must come after hers
+    body = grace(d, T, arms_out=True, skates=True)   # first: the story's CSS must come after hers
     first, last = run.steps[0], run.steps[-1]
     size = lambda near: 0.92 + 0.12 * near
     at = lambda x, y, s: f"transform:translate({f(x, 1)}px,{f(y, 1)}px) scale({f(s, 3)})"

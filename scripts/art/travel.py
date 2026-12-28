@@ -32,13 +32,25 @@ def leaning(points, n: int, size: float) -> list[str]:
     return out
 
 
-def facing(points, n: int, size: float = 1.0) -> list[str]:
-    """A transform for each step of the way down, for someone seen from the side: facing where it goes."""
-    way = evenly(points, n)
-    out, face = [], 1
-    for k, (x, y) in enumerate(way):
+def facing(points, n: int, start: float, end: float, turn: float = 0.16) -> list[tuple[float, str]]:
+    """(seconds, transform) for each step of the way, for someone seen from the side who faces
+    where it goes. Turning round is a flip that takes `turn` seconds, however long a step is."""
+    way, step = evenly(points, n), (end - start) / n
+    faces, face = [], 1
+    for k in range(n + 1):
         ahead = way[min(n, k + 1)][0] - way[max(0, k - 1)][0]
         if abs(ahead) > 1.5:
             face = 1 if ahead > 0 else -1
-        out.append(f"transform:translate({f(x, 1)}px,{f(y, 1)}px) scale({f(face * size, 3)},{f(size, 3)})")
+        faces.append(face)
+
+    def at(k: int, part: float, face: int) -> tuple[float, str]:
+        (ax, ay), (bx, by) = way[k], way[min(n, k + 1)]
+        return start + step * (k + part), f"transform:translate({f(ax + (bx - ax) * part, 1)}px,{f(ay + (by - ay) * part, 1)}px) scale({face},1)"
+
+    out = []
+    for k in range(n + 1):
+        out.append(at(k, 0, faces[k]))
+        if k < n and faces[k + 1] != faces[k]:
+            half = min(0.4, turn / 2 / step)
+            out += [at(k, 0.5 - half, faces[k]), at(k, 0.5 + half, faces[k + 1])]
     return out

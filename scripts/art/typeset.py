@@ -166,12 +166,6 @@ class Face:
         return (f'<g fill="{fill}" transform="translate({f(x0)} {f(y)}) scale({f(k, 5)} {f(-k, 5)})" {attrs}>'
                 + uses + "</g>")
 
-    def text_gradient(self, doc: Doc, stops, top: float | None = None, bottom: float = 0.0) -> str:
-        """A vertical gradient measured in this font's units, so it spans each
-        glyph the same way (top of capitals to the baseline by default)."""
-        top = self.cap if top is None else top
-        return doc.linear(stops, 0, top, 0, bottom, units="userSpaceOnUse", base="tg")
-
 
 @lru_cache(maxsize=None)
 def display() -> Face:

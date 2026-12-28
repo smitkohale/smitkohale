@@ -175,16 +175,10 @@ def snowflake_d(rng: random.Random, r: float) -> str:
     edge.append((rng.uniform(22, 25), rng.uniform(0.6, 0.72)))
     edge.append((30, rng.uniform(0.36, 0.5)))
 
-    def opened(points, spoke):
-        """A half-wedge shape and its mirror image, on one of the six arms."""
-        both = points + [(-a, m) for a, m in reversed(points) if a != 0]
-        return [((spoke * 60 + a), m) for a, m in both]
-
     xy = lambda a, m: (r * m * math.sin(math.radians(a)), -r * m * math.cos(math.radians(a)))
     outline = []
     for spoke in range(6):
-        half = edge[:-1] if spoke or True else edge
-        outline += [(spoke * 60 - a, m) for a, m in reversed(edge[1:])] + [(spoke * 60 + a, m) for a, m in half]
+        outline += [(spoke * 60 - a, m) for a, m in reversed(edge[1:])] + [(spoke * 60 + a, m) for a, m in edge[:-1]]
     parts = [poly_d([xy(a, m) for a, m in outline])]
     diamond = lambda mid, long, wide, at: [(at, mid + long), (at + wide, mid), (at, mid - long), (at - wide, mid)]
     tip, inner = rng.uniform(0.62, 0.7), rng.uniform(0.32, 0.4)
@@ -372,7 +366,6 @@ def satellite(d: Doc, T: dict) -> str:
 
     sky_y = 54.0
     at = lambda x, y: f"transform:translate({f(x, 1)}px,{f(y, 1)}px)"
-    ease = ";animation-timing-function:cubic-bezier(.4,0,.6,1)"
     arc = lambda u: (ORBIT[0] + (ORBIT[1] - ORBIT[0]) * u, sky_y - 16 * math.sin(math.pi * u))
     trip = [(PASS[0] + (PASS[1] - PASS[0]) * k / 8, at(*arc(k / 8))) for k in range(9)]
     back = [(until - 0.6 + (SS_LOOP - until + 0.6) * k / 5, at(*arc(1 - k / 5))) for k in range(6)]
@@ -479,7 +472,7 @@ def sled(d: Doc, T: dict) -> str:
             + rolls + paper.cast(poly_d(crate), 1) + f'<path d="{poly_d(crate)}" fill="{T["wood"]}"/><path d="M-149 -34H-79" stroke="{T["wood_deep"]}" stroke-width="2"/>'
             + sans(700).text(d, "RULES", -114, -17.5, 16.5, T["snow"], anchor="middle", tracking=0.08))
     size = 0.118
-    girl = grace(d, T, hat="beanie", arm=None, cubes=False)
+    girl = grace(d, T)
     hop = lambda y: f"transform:translateY({y}px)"
     lost = t1 + 0.9
     d.style(f".g-hop{{animation:ghop3 {f(GR_LOOP)}s ease-in-out infinite}}" + keyframes("ghop3", GR_LOOP, [(0, hop(0)), (lost, hop(0)), (lost + 0.25, hop(-130)), (lost + 0.55, hop(0)), (lost + 0.7, hop(-20)), (lost + 0.85, hop(0)), (GR_LOOP, hop(0))])

@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from . import paper
 from .fit import fit
 from .grace import grace
-from .paper import height_at
 from .scenery import cabin, peak, sky_sheet, tree_d
 from .svg import Doc, f, keyframes, mix, pivot, poly_d
 from .travel import evenly, facing, leaning
@@ -81,17 +80,17 @@ def _slalom(x: float, signs: list[Sign]) -> list[tuple[float, float]]:
 # room for a sign (left, right), its gate (left, right or middle, and where), the way in, the way out
 _WIDE = (
     (221, 276, 54, (-1, 1), (180, 170), ("left", 14), [(606, 180), (520, 188), (390, 181), (280, 190), (225, 224)],
-     [(223, 746), (272, 768), (400, 776), (540, 772), (622, 780)]),
-    (574, 276, 108, (-1,), (196, 0), ("right", 610), [(626, 184), (600, 200), (576, 226)], [(576, 736), (606, 778)]),
-    (716, 330, 108, (1,), (0, 285), ("left", 676), [(654, 184), (694, 202), (716, 232), (712, 282)], [(712, 640), (700, 718), (672, 778)]),
+     [(223, 752), (268, 786), (400, 790), (540, 786), (622, 794)]),
+    (574, 276, 108, (-1,), (196, 0), ("right", 610), [(626, 184), (600, 200), (576, 226)], [(576, 748), (606, 792)]),
+    (716, 330, 108, (1,), (0, 285), ("left", 676), [(654, 184), (694, 202), (716, 232), (712, 282)], [(712, 640), (702, 726), (672, 792)]),
     (1090, 276, 54, (-1, 1), (215, 149), ("middle", 1090), [(674, 180), (760, 188), (900, 181), (1026, 190), (1086, 224)],
-     [(1088, 746), (1038, 768), (890, 776), (740, 772), (658, 780)]),
+     [(1094, 762), (1062, 789), (890, 790), (740, 786), (658, 794)]),
 )
 
 
 def wide_layout(groups) -> Layout:
     """The map for a desktop screen: four runs side by side."""
-    plan = Layout(1280.0, 836.0)
+    plan = Layout(1280.0, 850.0)
     if len(groups) != len(_WIDE):
         raise ValueError(f"Toolkit: the trail map has {len(_WIDE)} runs, but there are {len(groups)} groups")
     for g, ((name, tools), (x, y0, step, sides, room, (hold, at), way_in, way_out)) in enumerate(zip(groups, _WIDE)):
@@ -141,7 +140,7 @@ def phone_layout(groups) -> Layout:
 
 def _signs(d: Doc, T: dict, signs: list[Sign], rng: random.Random) -> str:
     """Signs, joined by colour: their legs, shadows, boards, and a little snow on top."""
-    legs, outlines, snow, shade, words = [], [], [], [], []
+    legs, outlines, snow, words = [], [], [], []
     boards: dict[int, list[str]] = {}
     lips: dict[int, list[str]] = {}
     j = lambda: rng.uniform(-1.3, 1.3)
@@ -243,10 +242,11 @@ def _skiers(d: Doc, T: dict, plan: Layout, riders) -> str:
     out = []
     for i, (run, seconds, early, coat, hat, scarf, rest) in enumerate(riders):
         n = max(26, round(len(plan.runs[run]) / 3))
-        way = facing(plan.runs[run], n)
-        gone = way[-1].split(" scale")[0] + " scale(0)"
-        d.style(f".ski{i}{{{way[round(rest * n)]};animation:ski{i} {f(seconds)}s linear {f(-early)}s infinite}}"
-                + keyframes(f"ski{i}", 1, [(0.93 * k / n, css) for k, css in enumerate(way)] + [(0.96, gone), (1, gone)]))
+        way = facing(plan.runs[run], n, 0, 0.93 * seconds)
+        gone = way[-1][1].split(" scale")[0] + " scale(0)"
+        still = min(way, key=lambda frame: abs(frame[0] - rest * 0.93 * seconds))[1]
+        d.style(f".ski{i}{{{still};animation:ski{i} {f(seconds)}s linear {f(-early)}s infinite}}"
+                + keyframes(f"ski{i}", seconds, way + [(0.96 * seconds, gone), (seconds, gone)]))
         out.append(f'<g class="ski{i}">{_skier(T, coat, hat, scarf)}</g>')
     return "".join(out)
 
@@ -342,8 +342,7 @@ def trail_map(T: dict, groups) -> str:
     w, h = plan.w, plan.h
     d = Doc(w, h, _title(groups), STORY.format(runs="one run for each group of tools"), seed=23)
     rng = d.rng
-    girl = grace(d, T, hat="beanie", arm=None, cubes=False)         # first, so that her story below wins over her everyday moves
-    summit = (640.0, 176.0)
+    girl = grace(d, T)         # first, so that her story below wins over her everyday moves
     fields = ([(-20, 262), (170, 214), (400, 184), (640, 168), (880, 184), (1110, 212), (1300, 260)],
               [(-20, 446), (200, 418), (430, 436), (650, 408), (870, 434), (1090, 416), (1300, 448)],
               [(-20, 626), (210, 604), (420, 622), (640, 596), (860, 620), (1100, 602), (1300, 628)])
@@ -371,17 +370,16 @@ def trail_map(T: dict, groups) -> str:
     planks = f'<path d="M560 968H790Q826 968 838 930M610 990H850Q886 990 898 952" stroke="{T["runs"][3]}" stroke-width="22" stroke-linecap="round"/>'
     rider = f'<g class="rider"><g transform="translate(-690 -960)">{planks}{girl}</g></g>'
 
-    lodge = [(560, 706, 720, 830)]
     skiers = ((0, 17, 5.0, T["mustard"], T["runs"][1], T["teal"], 0.5), (3, 18, 13.0, T["teal"], T["mustard"], T["aurora"][2], 0.62),
               (1, 12, 7.5, T["aurora"][2], T["teal"], T["mustard"], 0.45), (0, 17, 13.5, T["runs"][3], T["teal_deep"], T["snow"], 0.8),
               (3, 18, 4.0, T["snow_cool"], T["runs"][1], T["mustard"], 0.3))
     d.add(pylons, cable, left[0], right[0], _pistes(T, plan),
-          _woods(T, plan, rng, 74, 268, 760, keep=[(560, 60, 730, 214), (560, 706, 720, 830)]),
+          _woods(T, plan, rng, 74, 268, 772, keep=[(560, 60, 730, 214), (560, 720, 720, 844)]),
           paper.snowfall(d, (0, 0, w, h - 10), 46, T["snow"], size=(1.3, 2.8), speed=30),       # behind the words
           _signs(d, T, plan.signs, rng), _skiers(d, T, plan, skiers), rider, left[1], right[1], _station(d, T, 640, 174),
           _signs(d, T, plan.gates, rng),
-          _front(d, T, [(-20, 792), (180, 800), (420, 793), (640, 802), (860, 794), (1100, 801), (1300, 792)], w, h, rng),
-          cabin(d, T, 640, 816, 124), paper.grain(d, w, h, 0.18, 24))
+          _front(d, T, [(-20, 806), (180, 814), (420, 807), (640, 816), (860, 808), (1100, 815), (1300, 806)], w, h, rng),
+          cabin(d, T, 640, 830, 124), paper.grain(d, w, h, 0.18, 24))
     return d.render()
 
 
@@ -391,7 +389,7 @@ def trail_map_phone(T: dict, groups) -> str:
     w, h = plan.w, plan.h
     d = Doc(w, h, _title(groups), STORY.format(runs="one long way down past a gate for each group of tools"), seed=29)
     rng = d.rng
-    girl = grace(d, T, hat="beanie", arm=None, cubes=False)
+    girl = grace(d, T)
     fields = [[(-20, y + 34), (w * 0.3, y + 6), (w * 0.55, y), (w * 0.8, y + 8), (w + 20, y + 36)] for y in (186, 186 + (h - 330) * 0.36, 186 + (h - 330) * 0.7)]
     d.add(_backdrop(d, T, w, h, rng, (320, 26), fields))
     whole = [p for run in plan.runs for p in run]

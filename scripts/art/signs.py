@@ -43,7 +43,7 @@ def link_sign(T: dict, label: str, icon_name: str) -> str:
             f'<path d="{poly_d([(x0 + 0.6, TOP + PLANK_H - 5), (x1 - 0.8, TOP + PLANK_H - 5), (x1 - 1.5, TOP + PLANK_H + 0.4), (x0 + 1, TOP + PLANK_H + 0.4)])}" fill="{deep}"/>'
             f'<path d="{lines}" stroke="{mix(wood, deep, 0.6)}" stroke-width="1.5" stroke-linecap="round"/>'
             f'<path d="{snow}" transform="translate(0 1.7)" fill="{T["snow_mid"]}"/><path d="{snow}" fill="{T["snow"]}"/>'
-            + icon(d, icon_name, T["amber"], x0 + PAD - 4, TOP + PLANK_H / 2 - ICON / 2 - 0.5, ICON + 3)
+            + icon(icon_name, T["amber"], x0 + PAD - 4, TOP + PLANK_H / 2 - ICON / 2 - 0.5, ICON + 3)
             + face.text(d, label, x0 + PAD + ICON + 8, TOP + PLANK_H / 2 + SIZE * 0.34, SIZE, T[WORDS]))
     start = -math.fmod(sum(map(ord, label)) * 0.37, 3.8)       # so that they don't sway in step
     d.add(pivot(mid, NAIL, "hang", sign, style=f"animation-delay:{f(start)}s"),

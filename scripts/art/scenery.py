@@ -88,7 +88,6 @@ def aurora(d: Doc, T: dict, hem, tall, *, alpha: float = 1.0, lean: float = 16.0
     out = []
     for (band, tone), parts in sorted(joined.items(), reverse=True):
         a = strength[band] * (1 if tone == 0 else 0.68) * alpha
-        secs = seconds * (1 + 0.16 * band)
         glow = 5.2 + 1.7 * band + 2.3 * tone
         out.append(f'<path d="{"".join(parts)}" fill="{T["aurora"][band]}" fill-opacity="{f(a, 3)}" '
                    f'style="animation:shimmer {f(glow, 1)}s ease-in-out {f(-1.9 * band - 2.6 * tone, 1)}s infinite"/>')
@@ -123,7 +122,7 @@ def peak(T: dict, colors, x: float, y: float, left: float, right: float, base: f
                 return (ax + (bx - ax) * (want - ay) / (by - ay), want)
         return line[-1]
 
-    def cap(edge, colour, sign):
+    def cap(edge, colour):
         """Snow between the outline and the ridge, with a ragged lower edge."""
         s = snow * rng.uniform(0.85, 1.1)
         outer = [p for p in edge if p[1] < y + tall * s] + [along(edge, s)]
@@ -148,7 +147,7 @@ def peak(T: dict, colors, x: float, y: float, left: float, right: float, base: f
             + f'<path d="{outline}" fill="{lit}"/>'
             + f'<path d="{poly_d(rights + crease[:0:-1])}" fill="{shade}"/>'
             + f'<path d="{folds}" fill="{fold}"/><path d="{dark_folds}" fill="{dark}" fill-opacity=".6"/>'
-            + (cap(lefts, snow_lit, -1) + cap(rights, snow_shade, 1) if snow else ""))
+            + (cap(lefts, snow_lit) + cap(rights, snow_shade) if snow else ""))
 
 
 def tree_d(x: float, base: float, h: float) -> str:
