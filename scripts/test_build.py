@@ -89,6 +89,16 @@ def test_cards_are_drawn_for_animation() -> None:
         check(f"{p['slug']}: nothing from outside the file", checker.outside_references(svg) == [])
 
 
+def test_card_files_spell_their_titles_right() -> None:
+    """Someone who opens a card by itself sees its title on the browser tab: "AI", not "Ai"."""
+    from html import unescape
+    files = build.artwork()
+    for p in PROJECTS + [ALSO_BUILT]:
+        for name in (f"card-{p['slug']}.svg", f"card-{p['slug']}-phone.svg"):
+            title = re.search(r"<title[^>]*>([^<]*)</title>", files[name]())
+            check(f"{name}: is titled with the first words of its description", title is not None and unescape(title.group(1)) == p["alt"].split(":")[0])
+
+
 def test_wrap_breaks_lines_evenly() -> None:
     from art.fit import wrap
     from art.typeset import sans

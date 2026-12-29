@@ -146,7 +146,7 @@ def _open(p: dict, w: float, h: float, below: float = BELOW) -> Doc:
     if p["scene"] not in SCENES:
         raise ValueError(f'{p["title"]}: there is no scene called {p["scene"]!r}; there are {", ".join(SCENES)}')
     _, story = SCENES[p["scene"]]
-    return Doc(w, h, f'{p["title"]}: {p["kicker"].title()}', f'{" ".join(p["tagline"])} In the picture: {story}',
+    return Doc(w, h, p["alt"].split(":")[0], f'{" ".join(p["tagline"])} In the picture: {story}',
                seed=sum(map(ord, p["title"])), below=below)
 
 
