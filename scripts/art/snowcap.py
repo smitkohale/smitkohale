@@ -47,13 +47,13 @@ def ledges(top, size: float) -> list[list[tuple[float, float]]]:
             and min(y for _, y in r) < -size * 0.2]   # not on the tail of an a, down at the baseline
 
 
-def _cap(run, size: float, rng: random.Random, thick: float, sink: float = 0.0) -> str:
+def _cap(run, size: float, rng: random.Random, sink: float) -> str:
     """One pillow of snow on a ledge: it hangs over both ends a little and dips into the letter
     here and there. `sink` lowers the lower edge, for the shaded underside."""
     x0, x1 = run[0][0], run[-1][0]
     w = x1 - x0
     over = size * 0.022
-    high = size * (0.04 + 0.075 * min(1.0, w / (0.42 * size))) * thick
+    high = size * (0.04 + 0.075 * min(1.0, w / (0.42 * size)))
 
     def top(x):
         x = min(max(x, x0), x1)
@@ -76,8 +76,7 @@ def _cap(run, size: float, rng: random.Random, thick: float, sink: float = 0.0) 
     return smooth_d(pts, tension=0.9)
 
 
-def caps(face: Face, text: str, x: float, y: float, size: float, rng: random.Random, *, tracking: float = 0.0,
-         thick: float = 1.0, sink: float = 0.0) -> list[list[str]]:
+def caps(face: Face, text: str, x: float, y: float, size: float, rng: random.Random, sink: float = 0.0) -> list[list[str]]:
     """The snow on each character of `text` (baseline at y): a list of outlines per character,
     empty for spaces."""
     k = size / face.upm
@@ -85,23 +84,22 @@ def caps(face: Face, text: str, x: float, y: float, size: float, rng: random.Ran
     for ch in text:   # laid out like Face.layout, one entry per character
         g = face.glyph(ch)
         if prev is not None:
-            at += face.kern(prev, g) + tracking * face.upm
+            at += face.kern(prev, g)
         xs.append(at * k)
         at += face.advance[g]
         prev = g
-    return [[_cap([(x + gx + px, y + py) for px, py in run], size, rng, thick, sink)
+    return [[_cap([(x + gx + px, y + py) for px, py in run], size, rng, sink)
              for run in ledges(skyline(face, ch, size), size)]
             for ch, gx in zip(text, xs)]
 
 
 def snow_letters(d: Doc, face: Face, text: str, x: float, y: float, size: float, snow: str, shade: str, *,
-                 tracking: float = 0.0, thick: float = 1.0, fall: bool = False, start: float = 0.3,
-                 step: float = 0.09) -> str:
+                 fall: bool = False, start: float = 0.3, step: float = 0.09) -> str:
     """The snow on `text`, white with a shaded underside. With `fall`, each letter's snow drops
     from above the picture when it loads."""
     seed = d.rng.randrange(1 << 30)
-    white = caps(face, text, x, y, size, random.Random(seed), tracking=tracking, thick=thick)
-    under = caps(face, text, x, y, size, random.Random(seed), tracking=tracking, thick=thick, sink=size * 0.02)
+    white = caps(face, text, x, y, size, random.Random(seed))
+    under = caps(face, text, x, y, size, random.Random(seed), sink=size * 0.02)
     if not fall:
         return "".join(f'<path d="{"".join(p)}" fill="{c}"/>' for p, c in
                        (([q for cap in under for q in cap], shade), ([q for cap in white for q in cap], snow)))

@@ -29,19 +29,19 @@ AHOGE_BASE = (690, 330)
 TAIL_BASE = (860, 830)
 
 
-def _rect(x0, y0, x1, y1, fill, rx=0, extra=""):
+def _rect(x0, y0, x1, y1, fill, rx=0):
     r = f' rx="{f(rx)}"' if rx else ""
-    return f'<rect x="{f(x0)}" y="{f(y0)}" width="{f(x1 - x0)}" height="{f(y1 - y0)}"{r} fill="{fill}"{extra}/>'
+    return f'<rect x="{f(x0)}" y="{f(y0)}" width="{f(x1 - x0)}" height="{f(y1 - y0)}"{r} fill="{fill}"/>'
 
 
-def _poly(points, fill, extra=""):
-    return f'<path d="{poly_d(points)}" fill="{fill}"{extra}/>'
+def _poly(points, fill):
+    return f'<path d="{poly_d(points)}" fill="{fill}"/>'
 
 
-def _plate(points, fill, edge=None, extra=""):
+def _plate(points, fill, edge=None):
     """A flat plate with a thin darker rim, like the bevel on the 3D model."""
     e = f' stroke="{edge}" stroke-width="3" stroke-linejoin="round"' if edge else ""
-    return f'<path d="{poly_d(points)}" fill="{fill}"{e}{extra}/>'
+    return f'<path d="{poly_d(points)}" fill="{fill}"{e}/>'
 
 
 def _ribbon(points, widths):

@@ -76,7 +76,7 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 class Doc:
-    """One SVG file: collects defs, glyph outlines, CSS and body markup."""
+    """One SVG file: collects defs, CSS and body markup."""
 
     def __init__(self, width: float, height: float, title: str, desc: str = "", seed: int = 7, below: float = 0):
         """below: empty room under the picture, on top of its height."""
@@ -85,7 +85,6 @@ class Doc:
         self.defs: list[str] = []
         self.css: list[str] = []
         self.body: list[str] = []
-        self.glyphs: dict[str, str] = {}
         self.rng = random.Random(seed)
         self._n = 0
         self._seen: set[str] = set()
@@ -130,9 +129,8 @@ class Doc:
         if self.desc:
             out.append(f"<desc>{escape(self.desc)}</desc>")
         out.append("<style>" + "".join(self.css) + REDUCED_MOTION + "</style>")
-        glyph_defs = [f'<path id="{gid}" d="{d}"/>' for gid, d in self.glyphs.items()]
-        if self.defs or glyph_defs:
-            out.append("<defs>" + "".join(self.defs + glyph_defs) + "</defs>")
+        if self.defs:
+            out.append("<defs>" + "".join(self.defs) + "</defs>")
         if self.below:          # a frame of its own, wider than the picture, cuts off what hangs over the bottom edge
             w = f(self.w + 20)
             out += [f'<svg x="-10" width="{w}" height="{f(self.h)}" viewBox="-10 0 {w} {f(self.h)}">', *self.body, "</svg>"]

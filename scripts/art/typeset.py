@@ -1,9 +1,8 @@
 """Draws text as glyph outlines, so every viewer sees the same letters.
 
 SVG files shown in a README can't load web fonts. A line of text is one path, because a browser
-draws an animated picture all over again for every frame, one shape after the other. Only letters
-that move by themselves are shapes of their own: each glyph is written once into the file's <defs>
-and placed with <use>. Kerning comes from the font's GPOS table.
+draws an animated picture all over again for every frame, one shape after the other. Kerning comes
+from the font's GPOS table.
 """
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from fontTools.pens.basePen import BasePen
-from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -92,7 +90,6 @@ class Face:
         self._pairs: dict[tuple[str, str], int] = {}
         self._classes: list = []
         self._read_kerning()
-        self._paths: dict[str, str] = {}
         self._contours: dict[str, list] = {}
 
     # ----- metrics ------------------------------------------------------------
@@ -151,13 +148,6 @@ class Face:
     def width(self, text: str, size: float, tracking: float = 0.0) -> float:
         return self.layout(text, tracking * self.upm)[1] * size / self.upm
 
-    def path(self, g: str) -> str:
-        if g not in self._paths:
-            pen = SVGPathPen(self.glyphset, ntos=lambda v: f(round(v)))
-            self.glyphset[g].draw(pen)
-            self._paths[g] = pen.getCommands()
-        return self._paths[g]
-
     def contours(self, g: str) -> list[list[tuple[float, float]]]:
         """The glyph's outlines as polygons, in font units with y up."""
         if g not in self._contours:
@@ -167,33 +157,13 @@ class Face:
         return self._contours[g]
 
     # ----- drawing ------------------------------------------------------------
-    def ref(self, doc: Doc, g: str) -> str:
-        gid = f"{self.key}-{g.replace('.', '_')}"
-        if gid not in doc.glyphs:
-            doc.glyphs[gid] = self.path(g)
-        return gid
-
     def text(self, doc: Doc, text: str, x: float, y: float, size: float, fill: str = "#fff", *,
-             anchor: str = "start", tracking: float = 0.0, attrs: str = "",
-             each: str | None = None, step: float = 0.08, start: float = 0.0) -> str:
-        """Markup for `text` with its baseline at y. `each` gives every glyph its
-        own <g class=...> with a staggered animation-delay (for letter effects)."""
+             anchor: str = "start", tracking: float = 0.0, attrs: str = "") -> str:
+        """Markup for `text` with its baseline at y."""
         k = size / self.upm
         glyphs, advance = self.layout(text, tracking * self.upm)
         width = advance * k
         x0 = x - width / 2 if anchor == "middle" else x - width if anchor == "end" else x
-        if each:
-            parts = []
-            visible = 0
-            for g, gx in glyphs:
-                if not self.path(g):
-                    continue
-                gid = self.ref(doc, g)
-                delay = start + visible * step
-                parts.append(f'<g class="{each}" style="animation-delay:{f(delay)}s">'
-                             f'<use href="#{gid}" transform="translate({f(x0 + gx * k)} {f(y)}) scale({f(k, 5)} {f(-k, 5)})"/></g>')
-                visible += 1
-            return f'<g fill="{fill}" {attrs}>' + "".join(parts) + "</g>"
         grid = max(1, int(0.04 / k))        # 0.04 units of the picture: finer than anyone can see
         pen = _InkPen(self.glyphset, grid)
         for g, gx in glyphs:

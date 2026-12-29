@@ -28,19 +28,18 @@ def _sky(d: Doc, T: dict, rng: random.Random, w: float = W, h: float = FLOOR, ho
                    for t, c in ((0.36, T["sky"][1]), (0.72, T["sky"][2]), (1.08, T["sky"][3])))
 
 
-def _pop(name: str, loop: float, at: float, until: float, extra: str = "") -> str:
+def _pop(name: str, loop: float, at: float, until: float) -> str:
     """CSS for something that pops up at `at` and goes again at `until`, every `loop` seconds.
     Without animation it simply shows."""
     scale = lambda s: f"transform:scale({s})"
     frames = [(0, scale(0)), (at, scale(0)), (at + 0.16, scale(1.18)), (at + 0.3, scale(1)), (until, scale(1)), (until + 0.2, scale(0)), (loop, scale(0))]
-    return f".{name}{{animation:{name} {f(loop)}s ease-out infinite;{extra}}}" + keyframes(name, loop, frames)
+    return f".{name}{{animation:{name} {f(loop)}s ease-out infinite}}" + keyframes(name, loop, frames)
 
 
-def _show(name: str, loop: float, at: float, until: float, prop: str = "opacity", on: float = 1.0, fade: float = 0.3) -> str:
+def _show(name: str, loop: float, at: float, until: float) -> str:
     """CSS for a single shape that fades in at `at` and out at `until`, every `loop` seconds."""
-    p = lambda v: f"{prop}:{f(v, 3)}"
     return (f".{name}{{animation:{name} {f(loop)}s linear infinite}}"
-            + keyframes(name, loop, [(0, p(0)), (at, p(0)), (at + fade, p(on)), (until, p(on)), (until + fade, p(0)), (loop, p(0))]))
+            + keyframes(name, loop, [(0, "opacity:0"), (at, "opacity:0"), (at + 0.3, "opacity:1"), (until, "opacity:1"), (until + 0.3, "opacity:0"), (loop, "opacity:0")]))
 
 
 # ----- APGuard: a lighthouse checks paper boats folded from bills ----------------------------------

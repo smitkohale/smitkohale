@@ -201,19 +201,13 @@ def pine_outline_d(x: float, base: float, h: float) -> str:
     return poly_d([(x, tiers[0][0])] + right + trunk + [(2 * x - px, py) for px, py in reversed(right)])
 
 
-def pine(d: Doc, T: dict, x: float, base: float, h: float, *, snow: bool | str = True, light: str = "right",
-         jitter: float = 0.7, colors: tuple[str, str, str, str] | None = None) -> str:
-    """A paper pine standing on `base`, `h` tall: stacked tiers with drooping branch tips,
-    one half a shade lighter like folded paper.
-    snow: "caps" (or True) puts a cap of snow on each tier, "tips" a little on each branch tip
-    (for a decorated tree that should stay green), False none.
-    colors: (needles, lit needles, snow, trunk), for pines far away; the theme's by default."""
-    snow = "caps" if snow is True else snow
-    dark, bright, snow_c, bark = colors or (T["pine"], T["pine_light"], T["snow"], T["bark"])
+def pine(d: Doc, T: dict, x: float, base: float, h: float, *, jitter: float = 0.7) -> str:
+    """A paper pine standing on `base`, `h` tall: stacked tiers with drooping branch tips, the
+    right half a shade lighter like folded paper, and a cap of snow on each tier."""
     rng = d.rng
     trunk_h = h * 0.09
     foot = base - trunk_h
-    out = [f'<rect x="{f(x - h * 0.035)}" y="{f(foot - 3)}" width="{f(h * 0.07)}" height="{f(trunk_h + 3)}" fill="{bark}"/>']
+    out = [f'<rect x="{f(x - h * 0.035)}" y="{f(foot - 3)}" width="{f(h * 0.07)}" height="{f(trunk_h + 3)}" fill="{T["bark"]}"/>']
     for tip, bottom, half in pine_tiers(base, h):
         drop = (bottom - tip)
         # sides bow in a little; the bottom edge droops into branch tips
@@ -226,24 +220,17 @@ def pine(d: Doc, T: dict, x: float, base: float, h: float, *, snow: bool | str =
             edge.append((ex, bottom - (4.5 if k % 2 else 0) - drop * 0.02))
         left = [(x - half, bottom), (x - half * 0.42, tip + drop * 0.5), (x, tip)]
         outline = cut_edge(right + edge + left, rng, 9, jitter)
-        out.append(f'<path d="{poly_d(outline)}" fill="{dark}"/>')
-        # the lit half: from the tip down the lit side to the middle of the bottom
-        lit_side = right if light == "right" else left[::-1]
-        lit = cut_edge([(x, tip)] + lit_side[1:] + [(x + (half if light == "right" else -half) * 0.04, bottom - 2)], rng, 9, jitter * 0.6)
-        out.append(f'<path d="{poly_d(lit)}" fill="{bright}"/>')
-        if snow == "tips":
-            step = 2 * half / (tips * 2)
-            lumps = [x + half - step * k for k in range(0, tips * 2 + 1, 2)]
-            out.append("".join(f'<ellipse cx="{f(lx + rng.uniform(-1, 1))}" cy="{f(bottom - 3.2)}" rx="{f(step * 0.62)}" '
-                               f'ry="{f(2.3 + rng.uniform(0, 0.6))}" fill="{snow_c}"/>' for lx in lumps))
-        elif snow:
-            cap = drop * 0.36
-            w_cap = half * 0.36 + 3
-            wave = [(x + w_cap, tip + cap)]
-            for k in range(1, 4):
-                wave.append((x + w_cap - 2 * w_cap * k / 4, tip + cap + (3.2 if k % 2 else -1.5)))
-            wave.append((x - w_cap, tip + cap))
-            out.append(f'<path d="{poly_d(cut_edge([(x, tip - 1)] + wave + [(x, tip - 1)], rng, 8, 0.5))}" fill="{snow_c}"/>')
+        out.append(f'<path d="{poly_d(outline)}" fill="{T["pine"]}"/>')
+        # the lit half: from the tip down the right side to the middle of the bottom
+        lit = cut_edge([(x, tip)] + right[1:] + [(x + half * 0.04, bottom - 2)], rng, 9, jitter * 0.6)
+        out.append(f'<path d="{poly_d(lit)}" fill="{T["pine_light"]}"/>')
+        cap = drop * 0.36
+        w_cap = half * 0.36 + 3
+        wave = [(x + w_cap, tip + cap)]
+        for k in range(1, 4):
+            wave.append((x + w_cap - 2 * w_cap * k / 4, tip + cap + (3.2 if k % 2 else -1.5)))
+        wave.append((x - w_cap, tip + cap))
+        out.append(f'<path d="{poly_d(cut_edge([(x, tip - 1)] + wave + [(x, tip - 1)], rng, 8, 0.5))}" fill="{T["snow"]}"/>')
     return "".join(out)
 
 

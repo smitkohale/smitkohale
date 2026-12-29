@@ -638,14 +638,18 @@ def difference(a, b) -> float:
 
 
 def test_a_line_of_text_is_one_outline() -> None:
-    """Every shape has to be drawn again for every frame, so letters that never move are not shapes of their own."""
+    """Every shape has to be drawn again for every frame, so letters are not shapes of their own."""
+    from fontTools.pens.svgPathPen import SVGPathPen
     from art.typeset import sans
-    d = Doc(200, 40, "t")
-    line = sans(600).text(d, "AV waves", 10, 28, 24, "#ff0000", tracking=0.05)
+    face, d = sans(600), Doc(200, 40, "t")
+    line = face.text(d, "AV waves", 10, 28, 24, "#ff0000", tracking=0.05)
     check("text: one outline, marked as lettering", line.count("<") == 1 and 'class="ink"' in line)
     d.add(line)
-    one_by_one = Doc(200, 40, "t")
-    one_by_one.add(sans(600).text(one_by_one, "AV waves", 10, 28, 24, "#ff0000", tracking=0.05, each="x"))
+    one_by_one, k = Doc(200, 40, "t"), 24 / face.upm
+    for glyph, x in face.layout("AV waves", 0.05 * face.upm)[0]:
+        pen = SVGPathPen(face.glyphset)
+        face.glyphset[glyph].draw(pen)
+        one_by_one.add(f'<path transform="translate({10 + x * k} 28) scale({k} {-k})" fill="#ff0000" d="{pen.getCommands()}"/>')
     a, b = drawn(d.render(), 400), drawn(one_by_one.render(), 400)
     check("text: the same letters in the same places", a.getbbox() is not None and difference(a, b) < 0.5)
 
