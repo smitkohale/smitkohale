@@ -112,6 +112,8 @@ class _Picture:
         for who, what in re.findall(r"([^{}]+)\{([^{}]*)\}", MEDIA.sub("", KEYFRAMES.sub("", self.css))):
             for name in re.findall(r"\.([\w-]+)", who):
                 self.rules[name] = self.rules.get(name, "") + what + ";"
+        # a rule for narrow screens moves or hides these, so they can't share a bitmap with their neighbours
+        self.switched = {name for rule in MEDIA.findall(self.css) for name in re.findall(r"\.([A-Za-z][\w-]*)(?=[^{}]*\{)", rule)}
         self.defs = [e for e in self.root.iter(f"{{{NS}}}defs")]
         self.defined = {e.get("id"): e for d in self.defs for e in d.iter()}
         self.shown_twice = {(u.get("href") or "")[1:] for u in self.root.iter(f"{{{NS}}}use")} - set(self.defined)
@@ -123,10 +125,11 @@ class _Picture:
         return "".join(self.rules.get(c, "") for c in (e.get("class") or "").split()) + (e.get("style") or "")
 
     def moves(self, e) -> bool:
-        """Does it, or anything in it, move?"""
+        """Does it, or anything in it, move, or change on a narrow screen?"""
         if e not in self.moving:
             css = self.own(e)
-            self.moving[e] = "animation" in css or "transform" in css or any([self.moves(c) for c in e])
+            switched = not self.switched.isdisjoint((e.get("class") or "").split())
+            self.moving[e] = switched or "animation" in css or "transform" in css or any([self.moves(c) for c in e])
         return self.moving[e]
 
     def scale(self, e) -> float:

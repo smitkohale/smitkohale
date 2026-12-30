@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import base64
 import io
+import itertools
 import math
 import random
 import re
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import resvg_py
@@ -46,8 +48,8 @@ def refuses(draw, card: dict, **changes) -> bool:
 
 
 # How wide GitHub shows a README on someone's profile, measured on 28 Dec 2026: 309 px on a phone
-# 390 px wide, 294 px on one 375 px wide, and 831 px on a 1280 px laptop screen.
-PHONE_PX, SMALL_PHONE_PX, LAPTOP_PX = 309, 294, 831
+# 390 px wide, 294 px on one 375 px wide, up to 515 px on a tablet, and 831 px on a 1280 px laptop screen.
+PHONE_PX, SMALL_PHONE_PX, TABLET_PX, LAPTOP_PX = 309, 294, 515, 831
 
 LONG_TITLE = "A project title far too long to fit on the card, however wide that card may be"
 LONG_LINE = "A tagline line that runs on and on, well past the right edge of any card that could ever hold it"
@@ -573,6 +575,13 @@ def contrast(a: str, b: str) -> float:
 PAGE = {"dark": ("#0d1117", "#212830"), "light": ("#ffffff",)}      # GitHub's page colours
 
 
+def movers(svg: str) -> int:
+    """How many things have an animation of their own. The browser works out each of them again for every frame."""
+    moving = set(re.findall(r"\.([\w-]+)\{[^}]*animation:", rules_outside_keyframes(svg)))
+    return sum(bool(moving & set(re.findall(r"[\w-]+", (re.search(r'\sclass="([^"]*)"', tag) or [None, ""])[1]))) or "animation:" in tag
+               for tag in re.findall(r"<[a-z]+\b[^>]*>", re.sub(r"<style>.*?</style>", "", svg, flags=re.S)))
+
+
 def test_headings_have_a_scene_each_and_read_well() -> None:
     from art import headings
     from art.headings import LETTERS, SCENES, heading
@@ -588,6 +597,7 @@ def test_headings_have_a_scene_each_and_read_well() -> None:
             check(f"heading {key}, {mode}: its scene moves", rules_outside_keyframes(svg).count("infinite") >= 2)
             check(f"heading {key}, {mode}: cheap to draw", group_opacity(svg) == [] and "<filter" not in svg)
             check(f"heading {key}, {mode}: no fights", overridden(svg) == [])
+            check(f"heading {key}, {mode}: few things move by themselves ({movers(svg)})", movers(svg) <= 72)
         coat = headings._palette(WINTER, mode)["coat"]
         check(f"headings, {mode}: the penguins don't vanish into the page", all(contrast(coat, page) >= 2.4 for page in pages))
     check("headings: refuse a title that runs into the scene",
@@ -595,19 +605,91 @@ def test_headings_have_a_scene_each_and_read_well() -> None:
     check("headings: refuse an unknown scene", raises_value_error(lambda: heading(WINTER, "About me", "dark", "volcano")))
 
 
-def test_globe_shows_one_project_at_a_time() -> None:
-    """With motion off only the first of the little models may stand in the snow globe."""
+def title_end(title: str, larger: float = 1.0) -> float:
+    """Where the words of a heading end, when they are drawn this much larger."""
+    from art.headings import LEFT, SIZE
+    from art.typeset import display
+    return LEFT + display().width(title, SIZE) * larger
+
+
+def test_headings_reach_both_edges_of_the_page() -> None:
+    """As wide as the banner and the cards around them, with something to see all the way to the right."""
+    from art.headings import SIZE, heading
+    from art.theme import WINTER
+    from content import HEADINGS
+    page = build.page()
+    for key, (title, scene) in HEADINGS.items():
+        img = re.search(rf'<img src="[^"]*/h-{key}-light\.svg"[^>]*>', page).group(0)
+        check(f"heading {key}: as wide as the page", 'width="100%"' in img)
+        for mode in PAGE:
+            svg = heading(WINTER, title, mode, scene)
+            w, h = size_of(svg)
+            check(f"heading {key}, {mode}: its words keep their size on a laptop", 50 <= SIZE * LAPTOP_PX / w <= 62)
+            pixels = drawn(at_rest(svg), 846)
+            left, _, right, _ = pixels.getbbox()
+            check(f"heading {key}, {mode}: the snow lies from edge to edge", left <= 3 and right >= 843)
+            seen = filled_columns(pixels, 0, round(88 * 846 / w))[round((title_end(title) + 6) * 846 / w):]
+            check(f"heading {key}, {mode}: no empty stretch beside the words ({widest_gap(seen)} px)", widest_gap(seen) <= 62)
+
+
+def test_headings_read_well_on_a_phone() -> None:
+    """The same file is shown a third as wide there. So on a narrow screen the picture draws its words larger, and
+    leaves out the part of the scene that they need the room of."""
+    from art.headings import SIZE, heading
+    from art.theme import WINTER
+    from content import HEADINGS
+    for key, (title, scene) in HEADINGS.items():
+        for mode in PAGE:
+            svg = heading(WINTER, title, mode, scene)
+            rule = re.search(r"@media\(max-width:(\d+)px\)\{((?:[^{}]*\{[^{}]*\})*)\}", svg)
+            check(f"heading {key}, {mode}: has a rule for phones and tablets, not for laptops", rule is not None and TABLET_PX <= int(rule[1]) < LAPTOP_PX)
+            if not rule:
+                continue
+            larger = float(re.search(r"\.words\{[^}]*scale\(([\d.]+)\)", rule[2])[1])
+            w, h = size_of(svg)
+            check(f"heading {key}, {mode}: letters at least 28 px tall on a phone", SIZE * larger * PHONE_PX / w >= 28)
+            whole, words = drawn(on_a_phone(svg), 846), drawn(on_a_phone(only(svg, "words")), 846)
+            end = round(title_end(title, larger) + 8)
+            box = (0, 0, end, 92)
+            check(f"heading {key}, {mode}: no word is cut off there", words.getbbox()[1] >= 2 and words.getbbox()[2] <= 846)
+            check(f"heading {key}, {mode}: and nothing stands in the way of the words", difference(whole.crop(box), words.crop(box)) < 0.05)
+            seen = filled_columns(whole, 0, 88)[end:]
+            check(f"heading {key}, {mode}: there is still a scene beside them", sum(seen) >= 150 and seen[-60:].count(True) > 0)
+
+
+def test_footprints_are_gone_before_the_next_climb() -> None:
+    """Each shows when the climber passes, stays all the way to the top, and has gone before the loop starts again."""
+    from art.headings import heading
+    from art.theme import WINTER
+    title, scene = "Experience", "climb"
+    svg = heading(WINTER, title, "dark", scene)
+    loops = {name: float(s) for name, s in re.findall(r"\.(print\d*)\{animation:print\d* ([\d.]+)s", svg)}
+    lasts = {}      # the share of the loop after which a print of this kind is invisible for good
+    for name, frames in re.findall(r"@keyframes (print\d*)\{((?:[^{}]*\{[^{}]*\})*)\}", svg):
+        steps = [(float(at), float(o)) for at, o in re.findall(r"([\d.]+)%\{opacity:([\d.]+)\}", frames)]
+        lasts[name] = min(at for at, _ in steps if at > 1 and all(o == 0 for later, o in steps if later >= at)) / 100
+    prints = [(name, float(delay)) for name, delay in re.findall(r'class="(print\d*)" style="animation-delay:(-?[\d.]+)s"', svg)]
+    check("footprints: there are plenty", len(prints) >= 25 and {name for name, _ in prints} == set(loops) == set(lasts))
+    shown = [loops[name] + delay for name, delay in prints]         # seconds into the climb
+    check("footprints: from first to last", shown == sorted(shown) and shown[0] >= 0)
+    check("footprints: gone before the next climb", all(at + lasts[name] * loops[name] <= loops[name] for at, (name, _) in zip(shown, prints)))
+    check("footprints: the first are still there when the climber reaches the top", min(at + lasts[name] * loops[name] for at, (name, _) in zip(shown, prints)) >= max(shown))
+
+
+def test_every_project_has_a_snow_globe() -> None:
+    """Five globes in the order of the projects below them, all there when motion is off, and shaken one after another."""
     from art.headings import heading
     from art.theme import WINTER
     from content import ALSO_BUILT, HEADINGS, PROJECTS
     title, scene = HEADINGS["work"]
     svg = heading(WINTER, title, "dark", scene)
     rules = rules_outside_keyframes(svg)
-    minis = sorted(set(re.findall(r'class="mini (mini\d+)"', svg)))
-    check("globe: a model for every project", len(minis) == len(PROJECTS) + 1 and ALSO_BUILT is not None)
-    check("globe: models are away at rest", re.search(r"\.mini\{[^}]*transform:scale\(0\)", rules) is not None)
-    check("globe: except the first", re.search(r"\.mini0\{[^}]*transform:scale\(1\)", rules) is not None
-          and not re.search(r"\.mini[1-9]\{[^}]*transform:scale\(1\)", rules))
+    globes = re.findall(r'class="globe" style="animation-delay:(-?[\d.]+)s"', svg)
+    check("globes: one for every project", len(globes) == len(PROJECTS) + 1 and ALSO_BUILT is not None)
+    check("globes: a model in each", has_class(svg, "mini") == len(globes))
+    check("globes: and all of them in view at rest", not re.search(r"\.(?:mini|globe)\{[^}]*(?:scale\(0|opacity:0)", rules))
+    turns = [float(g) for g in globes]
+    check("globes: shaken one after another, from left to right", turns == sorted(turns) and len(set(turns)) == len(turns))
 
 
 def size_of(svg: str) -> tuple[float, float]:
@@ -640,6 +722,36 @@ def drawn(svg: str, width: int):
     svg = re.sub(r'width="[^"]*" height="[^"]*" viewBox="[^"]*"', f'width="{width}" height="{high}" viewBox="0 0 {w:g} {high * w / width:.6f}"', svg, count=1)
     # "optimize_speed" copies the pixels of a bitmap that is shown at its own size, instead of softening them
     return Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, image_rendering="optimize_speed"))).convert("RGBA")
+
+
+def at_rest(svg: str) -> str:
+    """A picture for `drawn`, with things where the CSS puts them before they move: the picture maker understands a
+    transform there only if its numbers have no units."""
+    return re.sub(r"transform:[^;}\"]*", lambda m: m[0].replace("px", ""), svg)
+
+
+def on_a_phone(svg: str) -> str:
+    """The same, on a screen narrow enough for the rules that the picture keeps for those."""
+    return at_rest(re.sub(r"@media\(max-width:\d+px\)\{((?:[^{}]*\{[^{}]*\})*)\}", r"\1", svg))
+
+
+def only(svg: str, name: str) -> str:
+    """The picture without anything but the groups of this class."""
+    root = ET.fromstring(svg)
+    for e in list(root):
+        if e.tag.rpartition("}")[2] not in ("title", "desc", "style", "defs") and name not in (e.get("class") or "").split():
+            root.remove(e)
+    return ET.tostring(root, encoding="unicode")
+
+
+def filled_columns(im, top: int, bottom: int) -> list[bool]:
+    """For each column of pixels: is there anything to see in it between these two heights?"""
+    alpha = im.getchannel("A").crop((0, top, im.width, bottom)).point(lambda v: 1 if v > 90 else 0).tobytes()
+    return [any(alpha[x::im.width]) for x in range(im.width)]
+
+
+def widest_gap(filled: list[bool]) -> int:
+    return max((len(list(run)) for there, run in itertools.groupby(filled) if not there), default=0)
 
 
 def difference(a, b) -> float:
@@ -724,15 +836,26 @@ def test_prerender_also_settles_the_inside_of_what_moves() -> None:
     check("prerender: works inside a frame too", outline(prerender(framed, 2)).startswith("i G") and difference(drawn(framed, 200), drawn(prerender(framed, 2), 200)) < 0.6)
 
 
+def test_prerender_keeps_apart_what_a_narrow_screen_changes() -> None:
+    """A rule for narrow screens can move or hide a group; drawn into one bitmap with its neighbours it no longer could."""
+    from art.prerender import prerender
+    css = MOVE + "@media(max-width:600px){.more{display:none}}"
+    picture = scene(bits("#f00") + f'<g class="more">{bits("#0f0", y=22)}</g>' + bits("#00f", y=34) + '<g class="go"/>', css)
+    done = prerender(picture, 2)
+    check("prerender: a group with a rule for narrow screens stays a group", outline(done) == "i g i i G" and has_class(done, "more") == 1)
+    check("prerender: it looks the same on a wide screen", difference(drawn(picture, 200), drawn(done, 200)) < 0.6)
+    check("prerender: and on a narrow one", difference(drawn(on_a_phone(picture), 200), drawn(on_a_phone(done), 200)) < 0.6)
+
+
 def test_prerendered_pictures_look_the_same() -> None:
     """Drawn both ways, a picture and its prerendered self are alike to the eye. (At half the size of the page's
-    pictures, to save time; `px` is how wide.)"""
+    pictures, to save time, but the small things in a heading at their full size; `px` is how wide.)"""
     from art import banner, cards, goodnight, headings, trail_map
     from art.prerender import prerender
     from art.theme import WINTER as T
     from content import TOOLKIT
     pictures = [("banner", banner.hero(T), 846), ("trail map", trail_map.trail_map(T, TOOLKIT), 846), ("footer, phone", goodnight.goodnight_phone(T), 480),
-                ("card", card_svg("grace"), 423), ("card, phone", cards.phone_card(T, ALSO_BUILT), 480), ("heading", headings.heading(T, "Featured work", "dark", "globe"), 600)]
+                ("card", card_svg("grace"), 423), ("card, phone", cards.phone_card(T, ALSO_BUILT), 480), ("heading", headings.heading(T, "Featured work", "dark", "globe"), 1692)]
 
     for name, svg, px in pictures:
         done = prerender(svg, px / size_of(svg)[0])

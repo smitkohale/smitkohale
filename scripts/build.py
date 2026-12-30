@@ -97,7 +97,7 @@ def _with_phone(name: str, alt: str, size: str, narrow: str = "") -> str:
 def _heading(key: str) -> str:
     """A real heading whose words are a picture, one for dark pages and one for light ones."""
     sources = "".join(f'  <source media="(prefers-color-scheme: {mode})" srcset="{ART}/h-{key}-{mode}.svg">\n' for mode in ("dark", "light"))
-    shown = _img(f"h-{key}-light", HEADINGS[key][0], 'width="600"')
+    shown = _img(f"h-{key}-light", HEADINGS[key][0], 'width="100%"')
     return f"<h3><picture>\n{sources}  {shown}\n</picture></h3>"
 
 

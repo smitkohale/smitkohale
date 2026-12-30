@@ -13,7 +13,7 @@
 <h3><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/art/winter/h-about-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/art/winter/h-about-light.svg">
-  <img src="assets/art/winter/h-about-light.svg" width="600" alt="About me">
+  <img src="assets/art/winter/h-about-light.svg" width="100%" alt="About me">
 </picture></h3>
 
 I'm a data analyst and data engineer from Nagpur, India. I turn messy, real-world data (satellite pixels, e-commerce reviews, accounts-payable ledgers) into systems that catch what people miss.
@@ -23,7 +23,7 @@ I build the whole pipeline, not just the notebook: the schema, the ETL, the mode
 <h3><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/art/winter/h-experience-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/art/winter/h-experience-light.svg">
-  <img src="assets/art/winter/h-experience-light.svg" width="600" alt="Experience">
+  <img src="assets/art/winter/h-experience-light.svg" width="100%" alt="Experience">
 </picture></h3>
 
 **Research Data Analyst** · Maharashtra Remote Sensing Application Centre (MRSAC) · Dec 2025 – Mar 2026
@@ -41,7 +41,7 @@ I build the whole pipeline, not just the notebook: the schema, the ETL, the mode
 <h3><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/art/winter/h-work-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/art/winter/h-work-light.svg">
-  <img src="assets/art/winter/h-work-light.svg" width="600" alt="Featured work">
+  <img src="assets/art/winter/h-work-light.svg" width="100%" alt="Featured work">
 </picture></h3>
 
 <p align="center">
@@ -61,7 +61,7 @@ I build the whole pipeline, not just the notebook: the schema, the ETL, the mode
 <h3><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/art/winter/h-toolkit-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/art/winter/h-toolkit-light.svg">
-  <img src="assets/art/winter/h-toolkit-light.svg" width="600" alt="Toolkit">
+  <img src="assets/art/winter/h-toolkit-light.svg" width="100%" alt="Toolkit">
 </picture></h3>
 
 <p align="center">
@@ -71,7 +71,7 @@ I build the whole pipeline, not just the notebook: the schema, the ETL, the mode
 <h3><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/art/winter/h-certs-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/art/winter/h-certs-light.svg">
-  <img src="assets/art/winter/h-certs-light.svg" width="600" alt="Certifications">
+  <img src="assets/art/winter/h-certs-light.svg" width="100%" alt="Certifications">
 </picture></h3>
 
 - **Ask Questions to Make Data-Driven Decisions** · Coursera · Oct 2025
